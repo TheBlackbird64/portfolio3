@@ -1,37 +1,47 @@
 /*
  * Tout le contenu du site est ici.
- * Les projets ci-dessous sont des PLACEHOLDERS : remplace-les par les tiens.
+ *
+ * Ce qui est marqué « PLACEHOLDER » est générique : remplace-le par tes vraies infos.
  * Le texte accepte <em>…</em> pour les passages en serif italique.
+ *
+ * Images : dépose-les dans `public/img/` et indique le chemin sous la forme '/img/mon-image.webp'.
+ * Tant qu'une image n'est pas renseignée, un cadre « à venir » la remplace.
  */
+
+/* ===================================================================== site */
 
 export const site = {
   firstName: 'Gabriel',
-  lastName: 'Dunogue',
+  lastName: 'Dunogué',
   initials: 'GD',
-  role: 'Développeur back-end',
-  speciality: 'Back-end · systèmes distribués',
-  city: 'Paris',
-  timezone: 'Europe/Paris',
-  available: 'Disponible',
-  /** Ce que tu cherches (bloc « Statut » de l'accueil). */
-  seeking: 'CDI ou mission freelance',
-  /** Délai de réponse annoncé. */
-  replyTime: 'sous 48 h',
-  email: 'bonjour@exemple.dev',
-  lead: 'Développeur back-end. Je conçois des systèmes <em>qui tiennent la charge</em> — et, de temps en temps, des interfaces qui sortent du cadre.',
+  role: 'Développeur de logiciels',
+  /** Logo (facultatif) : sinon, les initiales dans un carré. */
+  logo: '' as string,
+  /** Photo (facultative) : sinon, un cadre « photo à venir ». */
+  photo: '' as string,
+  intro: [
+    'Passionné d’informatique et de sciences, je suis étudiant en BUT Informatique et développeur en alternance. Curieux de nature, j’aime explorer de nouvelles technologies, comprendre les systèmes dans leur profondeur et transformer des idées en <em>projets concrets.</em>',
+    'Du développement logiciel aux systèmes bas niveau, en passant par le web et les réseaux, je prends plaisir à apprendre, expérimenter et relever de nouveaux défis techniques.',
+  ],
+  /** Quelques repères affichés sous la présentation. PLACEHOLDER */
+  facts: [
+    { label: 'Formation', value: 'BUT Informatique' },
+    { label: 'Rythme', value: 'Alternance' },
+    { label: 'Basé à', value: 'Ville, France' },
+  ],
+  // PLACEHOLDER
+  email: 'prenom.nom@exemple.fr',
+  /** Ce que tu cherches (page Contact). PLACEHOLDER */
+  seeking: 'Poste de développeur à l’issue de l’alternance',
   links: [
+    // PLACEHOLDER
     { label: 'GitHub', handle: '@pseudo', href: 'https://github.com/' },
     { label: 'LinkedIn', handle: '/in/pseudo', href: 'https://www.linkedin.com/' },
-    { label: 'CV', handle: 'PDF · 1 page', href: '#' },
+    { label: 'CV', handle: 'PDF · 1 page', href: '/cv.pdf' },
   ],
 };
 
-export interface Metric {
-  value: number;
-  decimals?: number;
-  suffix?: string;
-  label: string;
-}
+/* ================================================================= projets */
 
 export interface DiagramNode {
   id: string;
@@ -54,360 +64,319 @@ export interface Diagram {
   edges: DiagramEdge[];
 }
 
-export interface Compare {
+export type CodeLang = 'c' | 'ts' | 'python' | 'java' | 'go' | 'rust' | 'kotlin';
+
+export interface Link {
   label: string;
-  before: number;
-  after: number;
-  unit: string;
+  href: string;
 }
 
 export interface Project {
   slug: string;
   name: string;
+  /** Type de projet, en quelques mots. */
   kind: string;
-  tagline: string;
-  summary: string;
+  /** « ia » : réalisé avec l’aide d’une IA · « main » : fait à la main. */
+  made: 'ia' | 'main';
+  /** Description courte (page Projets). */
+  short: string;
+  /** Description plus complète (en tête de la page du projet). */
+  description: string;
+  image?: string;
   year: string;
-  role: string;
   duration: string;
   team: string;
+  role: string;
+  /** École, entreprise, perso… */
+  frame: string;
   stack: string[];
-  metrics: Metric[];
-  logs: string[];
-  context: string[];
-  challenges: { title: string; text: string }[];
-  architecture: { intro: string; diagram: Diagram; notes: string[] };
-  code: { file: string; lang: 'go' | 'rust' | 'kotlin'; caption: string; source: string };
-  results: { intro: string; compare: Compare[] };
-  retro: string;
+  /** Démo, code source… (facultatif) */
+  links?: Link[];
+
+  /* --- preuve de compétences : chaque bloc est facultatif, à adapter au cas par cas --- */
+  context?: string[];
+  /** Les grandes étapes : conception, architecture, programmation, tests, déploiement… */
+  phases?: { name: string; text: string }[];
+  problems?: { problem: string; solution: string }[];
+  architecture?: { intro: string; diagram: Diagram; notes?: string[] };
+  code?: { file: string; lang: CodeLang; caption: string; source: string };
+  demo?: { text: string; image?: string; video?: string; links?: Link[] };
+  /** Comment l’IA a été utilisée (ou pourquoi elle ne l’a pas été). */
+  ai: { summary: string; uses?: { label: string; text: string }[] };
+  retro?: string;
 }
 
 export const projects: Project[] = [
+  // PLACEHOLDER — projet d'exemple
   {
-    slug: 'relay',
-    name: 'Relay',
-    kind: 'Broker de messages distribué',
-    tagline: 'Un broker de messages distribué, <em>conçu pour ne jamais perdre un octet.</em>',
-    summary:
-      'Remplacement d’une file historique qui saturait aux heures de pointe par un broker partitionné, répliqué via Raft, avec un journal d’écriture maison et une gestion fine de la contre-pression.',
+    slug: 'mini-shell',
+    name: 'Mini-shell',
+    kind: 'Interpréteur de commandes Unix',
+    made: 'main',
+    short: 'Un shell en C qui gère pipes, redirections et processus en arrière-plan, écrit sans bibliothèque externe.',
+    description:
+      'Un interpréteur de commandes écrit en C, au plus près du système : lecture de la ligne, découpage, création des processus, branchement des tubes et des redirections. L’objectif : comprendre <em>ce qui se passe vraiment</em> quand on tape une commande.',
     year: '2025',
-    role: 'Conception & dev. back-end',
-    duration: '9 mois',
-    team: '3 devs',
-    stack: ['Go', 'gRPC', 'Raft', 'PostgreSQL', 'Prometheus'],
-    metrics: [
-      { value: 1.2, decimals: 1, suffix: ' M', label: 'messages / seconde, soutenus' },
-      { value: 4, suffix: ' ms', label: 'latence p99 de bout en bout' },
-      { value: 0, label: 'message perdu en 14 mois de prod' },
-    ],
-    logs: [
-      'leader-{p} commit offset={o} batch={b} fsync={f}ms',
-      'gw accept stream client=svc-{c} window={w}',
-      'raft term={t} append entries={b} follower=A ack',
-      'raft term={t} append entries={b} follower=B ack',
-      'wal segment-{s} rotate size=256MiB',
-      'backpressure client=svc-{c} credit={w} → throttled',
-    ],
+    duration: '6 semaines',
+    team: 'Seul',
+    role: 'Conception & développement',
+    frame: 'Projet universitaire',
+    stack: ['C', 'POSIX', 'Make', 'Valgrind'],
+    links: [{ label: 'Code source', href: 'https://github.com/' }],
     context: [
-      'L’ancienne file de messages tenait le coup… jusqu’au pic de 18 h. Au-delà de 200 000 messages par seconde, les consommateurs décrochaient, les files gonflaient et il fallait redémarrer des nœuds à la main.',
-      'L’objectif : un broker capable d’absorber six fois la charge, sans perte de message, avec un ordre garanti par partition et une exploitation simple pour l’équipe d’astreinte.',
+      'Projet du module « Systèmes » de BUT Informatique. Le sujet imposait un shell capable d’exécuter des commandes simples ; je l’ai étendu aux pipes multiples, aux redirections et aux tâches en arrière-plan.',
+      'Contrainte : n’utiliser que les appels système POSIX, et aucune fuite mémoire à la fin de l’exécution.',
     ],
-    challenges: [
-      { title: 'Ordre garanti', text: 'Chaque partition a un leader unique élu par Raft ; les écritures sont totalement ordonnées, même pendant une bascule.' },
-      { title: 'Durabilité sans lenteur', text: 'Un fsync par message est hors de prix. Les écritures sont regroupées en lots, rendus durables en un seul appel système.' },
-      { title: 'Contre-pression', text: 'Un consommateur lent ne doit jamais faire tomber le cluster : un système de crédits ralentit les producteurs à la source.' },
+    phases: [
+      { name: 'Conception', text: 'Grammaire minimale des commandes, découpage en jetons, structure de données d’une ligne (commandes, tubes, redirections).' },
+      { name: 'Programmation', text: 'Analyseur, puis exécution : fork / execvp, dup2 pour les redirections, une paire de descripteurs par tube.' },
+      { name: 'Tests', text: 'Scripts comparant la sortie du mini-shell à celle de bash sur une cinquantaine de commandes ; Valgrind à chaque étape.' },
     ],
-    architecture: {
-      intro: 'Les producteurs parlent gRPC à une passerelle sans état. Chaque partition est un petit groupe Raft dont le leader écrit dans un journal (WAL) avant de répliquer.',
-      diagram: {
-        cols: 5,
-        rows: 3,
-        nodes: [
-          { id: 'prod', label: 'Producteurs', sub: 'services', col: 0, row: 1, kind: 'client' },
-          { id: 'gw', label: 'Gateway', sub: 'gRPC · sans état', col: 1, row: 1 },
-          { id: 'lead', label: 'Leader', sub: 'partition n', col: 2, row: 1, kind: 'core' },
-          { id: 'fa', label: 'Follower A', sub: 'réplique', col: 3, row: 0 },
-          { id: 'wal', label: 'WAL', sub: 'segments 256 Mio', col: 3, row: 1, kind: 'store' },
-          { id: 'fb', label: 'Follower B', sub: 'réplique', col: 3, row: 2 },
-          { id: 'cons', label: 'Consommateurs', sub: 'groupes', col: 4, row: 1, kind: 'client' },
-        ],
-        edges: [
-          { from: 'prod', to: 'gw' },
-          { from: 'gw', to: 'lead' },
-          { from: 'lead', to: 'fa' },
-          { from: 'lead', to: 'wal' },
-          { from: 'lead', to: 'fb' },
-          { from: 'wal', to: 'cons' },
-        ],
+    problems: [
+      {
+        problem: 'Avec plusieurs pipes, certaines commandes ne se terminaient jamais.',
+        solution: 'Des descripteurs restaient ouverts dans le processus parent : le lecteur n’atteignait jamais la fin du flux. Fermeture systématique de chaque extrémité inutile après chaque fork.',
       },
-      notes: [
-        'La passerelle ne garde aucun état : on peut en ajouter ou en retirer à chaud.',
-        'Un message n’est acquitté qu’après écriture sur une majorité de répliques.',
-        'Les consommateurs lisent directement les segments du WAL, sans copie.',
-      ],
-    },
-    code: {
-      file: 'internal/wal/append.go',
-      lang: 'go',
-      caption: 'Le fsync groupé : là où se gagne l’essentiel du débit.',
-      source: `// Append écrit un lot de messages dans le WAL et ne rend la main
-// qu'une fois le lot durable sur disque (fsync groupé).
-func (w *WAL) Append(ctx context.Context, batch []Message) (Offset, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	start := w.next
-	for _, m := range batch {
-		if err := w.enc.Encode(w.next, m); err != nil {
-			return 0, fmt.Errorf("wal: encode %d: %w", w.next, err)
-		}
-		w.next++
-	}
-
-	// Un seul fsync pour tout le lot : c'est ici que se gagne le débit.
-	if err := w.syncer.Sync(ctx); err != nil {
-		w.next = start // rollback logique, le segment sera tronqué
-		return 0, err
-	}
-	return start, nil
-}`,
-    },
-    results: {
-      intro: 'Mesures sur le cluster de production, à charge réelle, avant et après la migration.',
-      compare: [
-        { label: 'Latence p99', before: 38, after: 4, unit: 'ms' },
-        { label: 'Nœuds nécessaires', before: 24, after: 9, unit: '' },
-        { label: 'Alertes d’astreinte / mois', before: 31, after: 2, unit: '' },
-      ],
-    },
-    retro:
-      'Si c’était à refaire, je commencerais par l’outillage de test de pannes. On l’a écrit au milieu du projet, et <em>chaque bug sérieux trouvé ensuite l’a été grâce à lui.</em>',
-  },
-  {
-    slug: 'atlas',
-    name: 'Atlas',
-    kind: 'Moteur de recherche géospatiale',
-    tagline: 'Deux milliards de points sur la carte, <em>et une réponse avant qu’on ait fini de cliquer.</em>',
-    summary:
-      'Un service de recherche de proximité qui découpe la planète en cellules hexagonales, garde les zones chaudes en cache et répond aux requêtes « autour de moi » en quelques dizaines de millisecondes.',
-    year: '2024',
-    role: 'Lead back-end',
-    duration: '6 mois',
-    team: '2 devs',
-    stack: ['Rust', 'Axum', 'H3', 'PostGIS', 'Redis'],
-    metrics: [
-      { value: 2.1, decimals: 1, suffix: ' Md', label: 'points indexés' },
-      { value: 38, suffix: ' ms', label: 'p95 pour un rayon de 5 km' },
-      { value: 72, suffix: ' %', label: 'de coût d’infrastructure en moins' },
-    ],
-    logs: [
-      'query nearby r={r}m res={s} cells={b} hits={o}',
-      'cache hit ratio={h}% shard={c}',
-      'ingest batch={b} points dedup={w}',
-      'compaction cell-res{s} merged={b}',
-      'query nearby r={r}m res={s} cells={b} hits={o}',
-    ],
-    context: [
-      'Les recherches « autour de moi » passaient par des requêtes PostGIS génériques. Correctes, mais lentes dès que la zone était dense, et de plus en plus chères à mesure que la base grossissait.',
-      'Il fallait un service dédié : rapide sur les zones denses, prévisible en coût, et capable d’ingérer des millions de nouveaux points par heure.',
-    ],
-    challenges: [
-      { title: 'Découpage du monde', text: 'Grille hexagonale H3 multi-résolution : la taille des cellules s’adapte au rayon demandé.' },
-      { title: 'Zones chaudes', text: 'Quelques centaines de cellules concentrent la moitié du trafic : elles vivent en mémoire, le reste sur disque.' },
-      { title: 'Ingestion continue', text: 'Les écritures arrivent en flux ; une compaction en tâche de fond garde les cellules compactes.' },
-    ],
-    architecture: {
-      intro: 'L’API calcule l’ensemble des cellules qui couvrent le cercle demandé, les lit en parallèle depuis le cache, puis filtre au mètre près.',
-      diagram: {
-        cols: 5,
-        rows: 3,
-        nodes: [
-          { id: 'cli', label: 'Clients', sub: 'apps mobiles', col: 0, row: 1, kind: 'client' },
-          { id: 'api', label: 'API Axum', sub: 'Rust', col: 1, row: 1 },
-          { id: 'plan', label: 'Planner H3', sub: 'couverture', col: 2, row: 1, kind: 'core' },
-          { id: 'hot', label: 'Cache chaud', sub: 'Redis', col: 3, row: 0, kind: 'store' },
-          { id: 'cold', label: 'PostGIS', sub: 'cellules froides', col: 3, row: 2, kind: 'store' },
-          { id: 'ing', label: 'Ingestion', sub: 'flux', col: 4, row: 2 },
-          { id: 'cmp', label: 'Compaction', sub: 'tâche de fond', col: 4, row: 0 },
-        ],
-        edges: [
-          { from: 'cli', to: 'api' },
-          { from: 'api', to: 'plan' },
-          { from: 'plan', to: 'hot' },
-          { from: 'plan', to: 'cold' },
-          { from: 'ing', to: 'cold' },
-          { from: 'cmp', to: 'hot' },
-        ],
+      {
+        problem: 'Les processus en arrière-plan devenaient des zombies.',
+        solution: 'Un gestionnaire de SIGCHLD qui récupère les enfants terminés avec waitpid(-1, …, WNOHANG).',
       },
-      notes: [
-        'La résolution H3 est choisie selon le rayon : peu de grosses cellules ou beaucoup de petites.',
-        'Les cellules sont lues par paquets de 64, en parallèle.',
-        'Le filtrage exact ne se fait qu’à la toute fin, sur un petit ensemble.',
-      ],
-    },
+    ],
     code: {
-      file: 'src/query/nearby.rs',
-      lang: 'rust',
-      caption: 'Ne lire que les cellules qui touchent le cercle — tout le reste en découle.',
-      source: `/// Renvoie les points dans un rayon donné, en ne lisant
-/// que les cellules H3 qui intersectent le cercle.
-pub async fn nearby(&self, center: LatLng, radius_m: f64) -> Result<Vec<Point>, AtlasError> {
-    let res = self.resolution_for(radius_m);
-    let origin = center.to_cell(res);
-    let ring = origin.grid_disk::<Vec<_>>(self.k_for(radius_m, res));
+      file: 'src/exec.c',
+      lang: 'c',
+      caption: 'Brancher les tubes : chaque commande lit le précédent et écrit dans le suivant.',
+      source: `// Exécute une suite de commandes reliées par des tubes.
+int run_pipeline(struct cmd *cmds, int n) {
+    int prev = -1;
+    for (int i = 0; i < n; i++) {
+        int fd[2];
+        if (i < n - 1 && pipe(fd) < 0) return -1;
 
-    let mut hits = Vec::with_capacity(256);
-    for chunk in ring.chunks(64) {
-        let cells = self.cache.get_many(chunk).await?;
-        hits.extend(
-            cells.into_iter()
-                .flatten()
-                .filter(|p| p.distance_m(&center) <= radius_m),
-        );
-    }
-    hits.sort_unstable_by(|a, b| a.dist_cmp(b, &center));
-    Ok(hits)
-}`,
-    },
-    results: {
-      intro: 'Comparaison avec l’ancienne approche PostGIS seule, sur le même jeu de requêtes rejoué.',
-      compare: [
-        { label: 'Latence p95 (5 km)', before: 410, after: 38, unit: 'ms' },
-        { label: 'Coût mensuel', before: 100, after: 28, unit: '%' },
-        { label: 'Temps d’ingestion / Mpts', before: 95, after: 11, unit: 's' },
-      ],
-    },
-    retro:
-      'La plus grosse victoire n’est pas venue du code Rust, mais d’un tableau Excel : <em>regarder où tombaient vraiment les requêtes</em> a changé toute l’architecture du cache.',
-  },
-  {
-    slug: 'ledger',
-    name: 'Ledger',
-    kind: 'API de paiement idempotente',
-    tagline: 'Un client peut réessayer dix fois : <em>on ne débitera qu’une seule fois.</em>',
-    summary:
-      'Refonte d’une API de paiement autour de l’event sourcing et des clés d’idempotence, pour que les pannes réseau, les doubles clics et les réessais automatiques ne coûtent plus jamais rien à personne.',
-    year: '2023',
-    role: 'Dev. back-end',
-    duration: '1 an',
-    team: '5 devs',
-    stack: ['Kotlin', 'Kafka', 'PostgreSQL', 'Debezium', 'Kubernetes'],
-    metrics: [
-      { value: 99.99, decimals: 2, suffix: ' %', label: 'de disponibilité sur 12 mois' },
-      { value: 0, label: 'double débit depuis la mise en prod' },
-      { value: 3, suffix: '×', label: 'plus de débit à matériel égal' },
-    ],
-    logs: [
-      'charge key={k} account=acc_{c} amount={w}.00 → accepted',
-      'charge key={k} replay → cached result',
-      'event ChargeRequested v={o} stream=acc_{c}',
-      'outbox relay published={b} lag={f}ms',
-      'projection balances offset={o} ok',
-    ],
-    context: [
-      'Quelques doubles débits par semaine : rares, mais à chaque fois un client mécontent, un remboursement manuel et une enquête de plusieurs heures dans les logs.',
-      'La cause : des réessais réseau qui recréaient des opérations déjà faites. Il fallait rendre chaque opération idempotente, et pouvoir rejouer l’historique complet d’un compte.',
-    ],
-    challenges: [
-      { title: 'Idempotence', text: 'Chaque requête porte une clé ; la même clé renvoie toujours le même résultat, sans ré-exécuter.' },
-      { title: 'Historique complet', text: 'L’état d’un compte est la somme de ses événements : on peut tout rejouer, tout auditer.' },
-      { title: 'Publication fiable', text: 'Pattern outbox + Debezium : un événement en base est forcément publié dans Kafka.' },
-    ],
-    architecture: {
-      intro: 'Les commandes passent par l’API, qui vérifie la clé d’idempotence et écrit l’événement dans la même transaction. Debezium publie ensuite le journal dans Kafka.',
-      diagram: {
-        cols: 5,
-        rows: 3,
-        nodes: [
-          { id: 'cli', label: 'Clients', sub: 'web · mobile', col: 0, row: 1, kind: 'client' },
-          { id: 'api', label: 'API', sub: 'Kotlin', col: 1, row: 1 },
-          { id: 'idem', label: 'Idempotence', sub: 'clés + empreintes', col: 2, row: 0, kind: 'store' },
-          { id: 'store', label: 'Event store', sub: 'PostgreSQL', col: 2, row: 1, kind: 'core' },
-          { id: 'cdc', label: 'Debezium', sub: 'outbox', col: 3, row: 1 },
-          { id: 'kafka', label: 'Kafka', sub: 'événements', col: 4, row: 1, kind: 'store' },
-          { id: 'proj', label: 'Projections', sub: 'soldes', col: 4, row: 2 },
-        ],
-        edges: [
-          { from: 'cli', to: 'api' },
-          { from: 'api', to: 'idem' },
-          { from: 'api', to: 'store' },
-          { from: 'store', to: 'cdc' },
-          { from: 'cdc', to: 'kafka' },
-          { from: 'kafka', to: 'proj' },
-        ],
-      },
-      notes: [
-        'Clé d’idempotence et événement sont écrits dans la même transaction.',
-        'Une empreinte du contenu détecte une clé réutilisée pour une autre opération.',
-        'Les soldes sont des projections : on peut les reconstruire à tout moment.',
-      ],
-    },
-    code: {
-      file: 'payments/ChargeService.kt',
-      lang: 'kotlin',
-      caption: 'Même clé, même effet — quel que soit le nombre de réessais.',
-      source: `// Une même clé d'idempotence = un seul effet, même si le client réessaie 10 fois.
-suspend fun charge(cmd: ChargeCommand): ChargeResult =
-    db.transaction {
-        val existing = idempotency.find(cmd.key)
-        if (existing != null) {
-            require(existing.fingerprint == cmd.fingerprint()) {
-                "Clé réutilisée avec un contenu différent"
-            }
-            return@transaction existing.result
+        pid_t pid = fork();
+        if (pid == 0) {
+            if (prev != -1) { dup2(prev, STDIN_FILENO); close(prev); }
+            if (i < n - 1) { dup2(fd[1], STDOUT_FILENO); close(fd[0]); close(fd[1]); }
+            apply_redirections(&cmds[i]);
+            execvp(cmds[i].argv[0], cmds[i].argv);
+            perror(cmds[i].argv[0]);
+            _exit(127);
         }
-
-        val event = ChargeRequested(cmd.accountId, cmd.amount, cmd.key)
-        events.append(cmd.accountId, event, expectedVersion = cmd.version)
-        val result = ChargeResult.Accepted(event.id)
-
-        idempotency.save(cmd.key, cmd.fingerprint(), result)
-        result
-    }`,
+        if (prev != -1) close(prev);
+        if (i < n - 1) { close(fd[1]); prev = fd[0]; }
+    }
+    while (wait(NULL) > 0) {}
+    return 0;
+}`,
     },
-    results: {
-      intro: 'Sur les douze mois qui ont suivi la mise en production, comparés aux douze précédents.',
-      compare: [
-        { label: 'Doubles débits', before: 140, after: 0, unit: '' },
-        { label: 'Temps moyen d’enquête', before: 180, after: 15, unit: 'min' },
-        { label: 'Latence p99', before: 220, after: 95, unit: 'ms' },
+    ai: {
+      summary: 'Aucune IA : le but du projet était justement de tout comprendre et de tout écrire soi-même.',
+    },
+    retro: 'J’ai appris davantage sur Unix en six semaines de bugs de descripteurs <em>qu’en un an de cours.</em>',
+  },
+
+  // PLACEHOLDER — projet d'exemple
+  {
+    slug: 'planning',
+    name: 'Planning',
+    kind: 'Application web de gestion d’équipe',
+    made: 'ia',
+    short: 'Une application web pour organiser les plannings d’une équipe : API REST, base de données, interface et déploiement Docker.',
+    description:
+      'Une application complète, de la base de données à l’interface : création des créneaux, disponibilités de chacun, détection des conflits et export. Réalisée en équipe, <em>avec une vraie démarche projet.</em>',
+    year: '2025',
+    duration: '3 mois',
+    team: '4 étudiants',
+    role: 'Back-end & déploiement',
+    frame: 'SAÉ — BUT Informatique',
+    stack: ['TypeScript', 'Node.js', 'PostgreSQL', 'Docker', 'Vue'],
+    links: [
+      { label: 'Démo en ligne', href: 'https://exemple.fr/' },
+      { label: 'Code source', href: 'https://github.com/' },
+    ],
+    context: [
+      'Situation d’apprentissage et d’évaluation de deuxième année : répondre au besoin d’une association qui gérait ses plannings dans un tableur partagé, avec beaucoup d’erreurs et de doublons.',
+      'Équipe de quatre, méthode agile en sprints de deux semaines, revue avec le « client » à chaque fin de sprint.',
+    ],
+    phases: [
+      { name: 'Conception', text: 'Entretiens avec l’association, cas d’utilisation, maquettes, modèle conceptuel des données.' },
+      { name: 'Architecture', text: 'API REST en Node.js / TypeScript, base PostgreSQL, interface Vue servie séparément.' },
+      { name: 'Programmation', text: 'Endpoints, validation des données, détection des conflits de créneaux côté serveur.' },
+      { name: 'Déploiement', text: 'Conteneurs Docker, docker compose, intégration continue qui lance les tests à chaque push.' },
+    ],
+    problems: [
+      {
+        problem: 'Deux personnes pouvaient réserver le même créneau au même moment.',
+        solution: 'Contrainte d’exclusion côté base de données plutôt qu’une simple vérification dans le code : la base refuse les chevauchements.',
+      },
+      {
+        problem: 'Les temps de réponse se dégradaient avec l’historique.',
+        solution: 'Analyse des requêtes avec EXPLAIN, ajout d’index sur les dates et pagination de l’historique.',
+      },
+    ],
+    architecture: {
+      intro: 'L’interface parle à une API REST sans état ; toutes les règles de gestion vivent côté serveur, et la base garantit la cohérence.',
+      diagram: {
+        cols: 4,
+        rows: 3,
+        nodes: [
+          { id: 'ui', label: 'Interface', sub: 'Vue', col: 0, row: 1, kind: 'client' },
+          { id: 'api', label: 'API REST', sub: 'Node · TS', col: 1, row: 1, kind: 'core' },
+          { id: 'auth', label: 'Auth', sub: 'JWT', col: 2, row: 0 },
+          { id: 'db', label: 'PostgreSQL', sub: 'données', col: 2, row: 1, kind: 'store' },
+          { id: 'ci', label: 'CI', sub: 'tests · build', col: 2, row: 2 },
+          { id: 'docker', label: 'Docker', sub: 'compose', col: 3, row: 1 },
+        ],
+        edges: [
+          { from: 'ui', to: 'api' },
+          { from: 'api', to: 'auth' },
+          { from: 'api', to: 'db' },
+          { from: 'api', to: 'ci' },
+          { from: 'db', to: 'docker' },
+        ],
+      },
+      notes: ['Les règles de gestion sont testées unitairement.', 'Une seule commande lance tout l’environnement.'],
+    },
+    demo: {
+      text: 'Une démonstration est en ligne avec des données fictives.',
+      links: [{ label: 'Ouvrir la démo', href: 'https://exemple.fr/' }],
+    },
+    ai: {
+      summary: 'IA utilisée comme assistant, jamais pour écrire une fonctionnalité de bout en bout.',
+      uses: [
+        { label: 'Où', text: 'Génération de jeux de données de test, relecture des requêtes SQL, explications sur la configuration Docker.' },
+        { label: 'Comment', text: 'Chaque proposition est relue, testée et réécrite si besoin ; rien n’est intégré sans être compris.' },
+        { label: 'Limites', text: 'Plusieurs suggestions étaient fausses (index inutiles, syntaxe obsolète) : la vérification reste indispensable.' },
       ],
     },
-    retro:
-      'L’event sourcing a un coût : plus de concepts, plus de code. Je le referais pour ce domaine, mais <em>je ne le mettrais plus partout par réflexe.</em>',
+    retro: 'Le plus formateur n’a pas été le code, mais <em>la discussion avec le client</em> pour comprendre son vrai besoin.',
+  },
+
+  // PLACEHOLDER — projet d'exemple
+  {
+    slug: 'outil-interne',
+    name: 'Outil interne',
+    kind: 'Logiciel métier — alternance',
+    made: 'ia',
+    short: 'Un outil développé en entreprise pour automatiser une tâche répétitive de l’équipe, du besoin jusqu’à la mise en production.',
+    description:
+      'Un logiciel conçu pendant l’alternance pour remplacer une procédure manuelle longue et sujette aux erreurs. De l’analyse du besoin à la mise en production, <em>dans un vrai contexte d’entreprise.</em>',
+    year: '2026',
+    duration: 'En cours',
+    team: 'Équipe de 6',
+    role: 'Développeur alternant',
+    frame: 'Alternance',
+    stack: ['C#', '.NET', 'SQL Server', 'Git'],
+    context: [
+      'L’équipe passait plusieurs heures par semaine sur une tâche manuelle de préparation de données. Mon rôle : proposer et développer un outil pour l’automatiser.',
+      'Contraintes : s’intégrer à l’existant, respecter les conventions de l’équipe et passer par la revue de code.',
+    ],
+    phases: [
+      { name: 'Analyse', text: 'Observation de la procédure actuelle, recueil des cas particuliers, rédaction d’un cahier des charges court.' },
+      { name: 'Programmation', text: 'Développement par petites itérations, chacune relue par un développeur de l’équipe.' },
+      { name: 'Tests', text: 'Tests unitaires sur les règles de transformation, recette avec les utilisateurs.' },
+      { name: 'Déploiement', text: 'Mise en production progressive, documentation et passation.' },
+    ],
+    problems: [
+      {
+        problem: 'Les données d’entrée variaient d’un fichier à l’autre.',
+        solution: 'Une étape de validation qui détecte et signale les anomalies au lieu de les corriger en silence.',
+      },
+    ],
+    ai: {
+      summary: 'IA utilisée ponctuellement, dans le respect des règles de l’entreprise.',
+      uses: [
+        { label: 'Où', text: 'Explication de parties du code existant, aide à la rédaction de tests.' },
+        { label: 'Limites', text: 'Aucune donnée ni aucun code confidentiel transmis à un outil externe.' },
+      ],
+    },
   },
 ];
 
-export const about = {
-  statement:
-    'J’aime les systèmes <em>qui ne tombent pas</em>, les logs <em>qui disent la vérité</em>, et les interfaces qui donnent envie de cliquer.',
-  bio: [
-    'Je suis développeur back-end : API, bases de données, files de messages, tout ce qui tourne quand personne ne regarde. Mon terrain de jeu, ce sont les systèmes qui doivent tenir la charge et rester lisibles pour l’équipe qui les opère.',
-    'À côté, j’ai un faible pour les interfaces qui sortent de l’ordinaire — ce site en est la preuve. Je pense qu’un bon back-end et une bonne interface partagent la même chose : on ne remarque leur qualité que lorsqu’elle manque.',
+/* ============================================================= compétences */
+
+/** Renvoie vers un passage d’un projet : `section` est l’un des blocs de la page du projet. */
+export interface Proof {
+  project: string;
+  section?: ProjectSection;
+}
+
+export type ProjectSection = 'contexte' | 'demarche' | 'problemes' | 'architecture' | 'code' | 'demo' | 'ia' | 'bilan';
+
+export interface Skill {
+  name: string;
+  text: string;
+  proofs?: Proof[];
+}
+
+// PLACEHOLDER — à ajuster
+export const skills: { hard: { group: string; items: Skill[] }[]; soft: Skill[] } = {
+  hard: [
+    {
+      group: 'Langages',
+      items: [
+        { name: 'C', text: 'Programmation système, gestion de la mémoire, appels POSIX.', proofs: [{ project: 'mini-shell', section: 'code' }] },
+        { name: 'TypeScript', text: 'API Node.js et interfaces web typées.', proofs: [{ project: 'planning', section: 'architecture' }] },
+        { name: 'C# / .NET', text: 'Applications métier en entreprise.', proofs: [{ project: 'outil-interne', section: 'demarche' }] },
+        { name: 'Python · Java', text: 'Scripts, algorithmique et programmation objet.' },
+      ],
+    },
+    {
+      group: 'Web & données',
+      items: [
+        { name: 'API REST', text: 'Conception d’endpoints, validation, authentification.', proofs: [{ project: 'planning', section: 'architecture' }] },
+        { name: 'SQL', text: 'Modélisation, contraintes, optimisation de requêtes.', proofs: [{ project: 'planning', section: 'problemes' }] },
+      ],
+    },
+    {
+      group: 'Systèmes & réseaux',
+      items: [
+        { name: 'Unix / Linux', text: 'Processus, signaux, descripteurs de fichiers, shell.', proofs: [{ project: 'mini-shell', section: 'problemes' }] },
+        { name: 'Réseaux', text: 'Modèle TCP/IP, sockets, configuration de base.' },
+      ],
+    },
+    {
+      group: 'Outils & méthodes',
+      items: [
+        { name: 'Git', text: 'Branches, revue de code, travail en équipe.', proofs: [{ project: 'outil-interne', section: 'demarche' }] },
+        { name: 'Docker · CI', text: 'Conteneurisation et intégration continue.', proofs: [{ project: 'planning', section: 'demarche' }] },
+        { name: 'Tests', text: 'Tests unitaires, tests de non-régression, Valgrind.', proofs: [{ project: 'mini-shell', section: 'demarche' }] },
+      ],
+    },
   ],
-  principles: [
-    { title: 'Mesurer avant d’optimiser', text: 'Un profil vaut mieux que trois intuitions.' },
-    { title: 'L’idempotence n’est pas une option', text: 'Le réseau finira toujours par réessayer à votre place.' },
-    { title: 'Les logs sont une interface', text: 'Quelqu’un les lira à 3 h du matin. Écrivez pour cette personne.' },
-  ],
-  path: [
-    { year: '2019', title: 'Premières lignes', text: 'Licence informatique' },
-    { year: '2021', title: 'Stage', text: 'API & intégrations' },
-    { year: '2022', title: 'Dev back-end', text: 'Paiement · Kotlin' },
-    { year: '2024', title: 'Lead back-end', text: 'Géospatial · Rust' },
-    { year: '2026', title: 'Aujourd’hui', text: 'Systèmes distribués' },
+  soft: [
+    { name: 'Curiosité', text: 'Aller voir comment les choses fonctionnent en dessous.', proofs: [{ project: 'mini-shell', section: 'contexte' }] },
+    { name: 'Travail en équipe', text: 'Sprints, revues, communication avec un client.', proofs: [{ project: 'planning', section: 'contexte' }] },
+    { name: 'Autonomie', text: 'Mener un sujet de l’analyse à la mise en production.', proofs: [{ project: 'outil-interne', section: 'contexte' }] },
+    { name: 'Esprit critique', text: 'Vérifier, tester, ne pas croire une IA sur parole.', proofs: [{ project: 'planning', section: 'ia' }] },
   ],
 };
 
-export const skills = [
-  { name: 'Go', domain: 'Langage', level: 5 },
-  { name: 'Rust', domain: 'Langage', level: 4 },
-  { name: 'Kotlin / JVM', domain: 'Langage', level: 4 },
-  { name: 'PostgreSQL', domain: 'Données', level: 5 },
-  { name: 'Kafka', domain: 'Messages', level: 4 },
-  { name: 'Redis', domain: 'Données', level: 4 },
-  { name: 'gRPC / REST', domain: 'API', level: 5 },
-  { name: 'Kubernetes', domain: 'Infra', level: 3 },
-  { name: 'Observabilité', domain: 'Exploitation', level: 4 },
-  { name: 'TypeScript', domain: 'Langage', level: 3 },
+/* ================================================================ parcours */
+
+export type StepType = 'formation' | 'alternance' | 'projet' | 'diplome';
+
+export interface Step {
+  type: StepType;
+  /** 'AAAA' ou 'AAAA-MM' */
+  start: string;
+  /** Fin de la période ; `null` = en cours. Absent pour un événement ponctuel. */
+  end?: string | null;
+  title: string;
+  place?: string;
+  text?: string;
+  /** Lien vers la page d’un projet. */
+  project?: string;
+}
+
+// PLACEHOLDER — dates et lieux à remplacer
+export const timeline: Step[] = [
+  { type: 'formation', start: '2021-09', end: '2024-06', title: 'Baccalauréat général', place: 'Lycée — Ville', text: 'Spécialités mathématiques et NSI.' },
+  { type: 'diplome', start: '2024-07', title: 'Baccalauréat', text: 'Mention à préciser.' },
+  { type: 'formation', start: '2024-09', end: null, title: 'BUT Informatique', place: 'IUT — Ville', text: 'Parcours « Réalisation d’applications : conception, développement, validation ».' },
+  { type: 'projet', start: '2025-03', title: 'Mini-shell', text: 'Premier vrai projet système, en C.', project: 'mini-shell' },
+  { type: 'projet', start: '2025-06', title: 'Planning', text: 'Application web en équipe de quatre.', project: 'planning' },
+  { type: 'alternance', start: '2025-09', end: null, title: 'Développeur en alternance', place: 'Entreprise — Ville', text: 'Développement de logiciels métier au sein d’une équipe de six.' },
+  { type: 'projet', start: '2026-02', title: 'Outil interne', text: 'Projet mené pendant l’alternance.', project: 'outil-interne' },
+  { type: 'diplome', start: '2027-06', title: 'Diplôme du BUT Informatique', text: 'Prévu.' },
 ];

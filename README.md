@@ -19,7 +19,8 @@ Puis ouvrir http://127.0.0.1:5173
 
 | Quoi | Fichier |
 | --- | --- |
-| Textes, projets, compétences, liens | `src/content.ts` (les projets actuels sont des **placeholders**) |
+| Textes, projets, compétences, parcours, liens | `src/content.ts` (ce qui est marqué `PLACEHOLDER` est générique) |
+| Images (logo, photo, captures) | `public/img/`, puis le chemin dans `src/content.ts` (ex. `'/img/photo.webp'`) |
 | Position des sections sur le canvas, leur couleur (`hue`) et leurs voisins | `src/sheets/registry.ts` (`gx`/`gy` en largeurs/hauteurs d'écran, `links`) |
 | Couleurs des thèmes sombre / clair | `src/styles/tokens.css` |
 | Composition des rectangles du fond | `src/render/background.ts` (`cluster()`) |
@@ -36,11 +37,11 @@ Puis ouvrir http://127.0.0.1:5173
 - `src/render/background.ts` — le fond : rectangles animés avec parallaxe, contours de la vue d'ensemble
 - `src/render/network.ts` — les réseaux (points et liens) répartis sur tout le fond, sur plusieurs plans
 - `src/sheets/` — gabarits HTML, schémas d'architecture SVG, coloration syntaxique
-- `src/fx/` — animations d'apparition, faux logs en direct, simulateur d'équilibreur de charge, sélecteur de projets
+- `src/fx/` — animations d'apparition, contours animés, sélecteur de projets
 
 ## Raccourcis
 
-`← ↑ → ↓` aller vers la section voisine (ou défiler dans un projet ; sur « Projets », `↑ ↓` changent de projet et `← →` / `Entrée` ouvrent celui affiché) · `M` vue d'ensemble · `0`–`7` aller à une section · `Échap` quitter la vue d'ensemble · `Espace` / `Page ↓` défiler
+`← ↑ → ↓` aller vers la section voisine (ou défiler dans un projet ; sur « Projets », `↑ ↓` changent de projet et `← →` / `Entrée` ouvrent celui affiché) · `M` vue d'ensemble · `0`–`7` aller à une section (les liens du type `/projets/planning#ia` font défiler jusqu'au passage visé) · `Échap` quitter la vue d'ensemble · `Espace` / `Page ↓` défiler
 
 ## Mise en ligne
 
@@ -48,5 +49,5 @@ Puis ouvrir http://127.0.0.1:5173
 npm run build
 ```
 
-Le site final est dans `dist/`. Comme le site utilise de vraies URLs (`/projets/relay`…), l'hébergeur doit renvoyer
+Le site final est dans `dist/`. Comme le site utilise de vraies URLs (`/projets/mini-shell`…), l'hébergeur doit renvoyer
 toutes les routes vers `index.html` (règle de réécriture sur Netlify / Vercel, ou copie de `index.html` en `404.html` sur GitHub Pages).

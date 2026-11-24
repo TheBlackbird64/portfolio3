@@ -4,10 +4,9 @@ import { Geometry } from './core/geometry';
 import { mapGlyph, NavArrows } from './core/nav';
 import { currentTheme, setTheme } from './core/theme';
 import { clamp, damp, easeInOutCubic, lerp, pad, qs, qsa, reducedMotion, zoomPath, type Cam } from './core/util';
-import { addTraces, bindCopy, LogStream, startClock } from './fx/details';
+import { addTraces, bindCopy } from './fx/details';
 import { Picker } from './fx/picker';
 import { reveal, revealHeroName } from './fx/reveal';
-import { LoadBalancerSim } from './fx/sim';
 import { Background } from './render/background';
 import { NAV_SHEETS, OVERVIEW_PATH, PROJECT_SHEETS, SHEETS, sheetFromPath, type Hue, type SheetDef } from './sheets/registry';
 import { buildSheet } from './sheets/templates';
@@ -19,8 +18,6 @@ interface Sheet {
   /** Elements still waiting for their reveal. */
   pending: HTMLElement[];
   svgs: SVGSVGElement[];
-  logs?: LogStream;
-  sim?: LoadBalancerSim;
   picker?: Picker;
 }
 
@@ -99,6 +96,8 @@ export class App {
   private touch: { x: number; y: number; scroll: number; axis: 'x' | 'y' | null; lastY: number; lastT: number; vy: number; id: number } | null = null;
   private time = 0;
   private bgSkip = false;
+  /** Section to scroll to once the camera has arrived (from a link like /projets/x#demarche). */
+  private pendingAnchor: string | null = null;
 
   constructor(private root: HTMLElement) {
     root.innerHTML = chromeHtml();
@@ -119,10 +118,6 @@ export class App {
         pending: qsa('[data-reveal]', el),
         svgs: qsa<SVGSVGElement>('svg.dg', el),
       };
-      const logs = el.querySelector<HTMLElement>('[data-logs]');
-      if (logs && def.project) sheet.logs = new LogStream(logs, def.project.logs);
-      const sim = el.querySelector<HTMLElement>('[data-sim]');
-      if (sim) sheet.sim = new LoadBalancerSim(sim);
       const picker = el.querySelector<HTMLElement>('[data-picker]');
       if (picker)
         sheet.picker = new Picker(picker, (_i, hue) => {
@@ -133,13 +128,13 @@ export class App {
       this.byId.set(def.id, sheet);
     }
 
-    startClock(qsa('[data-clock]', root), site.city, site.timezone);
     bindCopy(root);
     addTraces(document);
     this.nav = new NavArrows(root);
 
     const initial = location.pathname === OVERVIEW_PATH ? undefined : sheetFromPath(location.pathname);
     this.current = this.byId.get(initial?.id ?? 'index')!;
+    if (initial && location.hash) this.pendingAnchor = decodeURIComponent(location.hash.slice(1));
     if (!initial && location.pathname !== OVERVIEW_PATH) history.replaceState({}, '', '/');
     this.setChromeHue(this.hueOf(this.current), false);
 
@@ -240,13 +235,16 @@ export class App {
 
   /* ============================================================ navigation */
 
-  go(id: string, opts: { push?: boolean } = {}) {
+  go(id: string, opts: { push?: boolean; anchor?: string } = {}) {
     const target = this.byId.get(id);
     if (!target) return;
     this.closeMenu();
-    if (opts.push !== false && location.pathname !== target.def.path) history.pushState({}, '', target.def.path);
+    const url = target.def.path + (opts.anchor ? `#${opts.anchor}` : '');
+    if (opts.push !== false && location.pathname + location.hash !== url) history.pushState({}, '', url);
+    this.pendingAnchor = opts.anchor ?? null;
     if (!this.overview && !this.traveling && target === this.current) {
-      this.scrollTarget = 0;
+      if (opts.anchor) this.scrollToAnchor();
+      else this.scrollTarget = 0;
       return;
     }
     if (target.picker && this.current.def.kind === 'project') target.picker.set(PROJECT_SHEETS.indexOf(this.current.def));
@@ -327,7 +325,24 @@ export class App {
     this.dirty = false;
     this.render();
     this.enter(target);
+    this.scrollToAnchor();
     this.dirty = true;
+  }
+
+  /** Scrolls the current sheet to the element named by the pending anchor, and flags it. */
+  private scrollToAnchor() {
+    const name = this.pendingAnchor;
+    this.pendingAnchor = null;
+    if (!name) return;
+    const el = this.current.el.querySelector<HTMLElement>(`[data-anchor="${CSS.escape(name)}"]`);
+    if (!el) return;
+    const g = this.geo.get(this.current.def.id);
+    const delta = el.getBoundingClientRect().top - this.stageRect.top - this.geo.sh * 0.12;
+    this.scrollTarget = clamp(this.scroll + delta, 0, g.maxScroll);
+    this.revealCheck = true;
+    el.classList.remove('is-target');
+    void el.offsetWidth;
+    el.classList.add('is-target');
   }
 
   private enter(s: Sheet) {
@@ -339,8 +354,6 @@ export class App {
     }
     this.checkReveals(true);
     this.revealCheck = true;
-    s.logs?.start();
-    s.sim?.start();
     s.svgs.forEach((svg) => svg.unpauseAnimations());
     s.picker?.enter();
     this.setChromeHue(this.hueOf(s));
@@ -353,8 +366,6 @@ export class App {
 
   private leave(s: Sheet) {
     s.el.inert = true;
-    s.logs?.stop();
-    s.sim?.stop();
     s.svgs.forEach((svg) => svg.pauseAnimations());
   }
 
@@ -584,12 +595,11 @@ export class App {
       const path = location.pathname;
       if (path === OVERVIEW_PATH) return this.enterOverview(false);
       const def = sheetFromPath(path);
-      this.go(def?.id ?? 'index', { push: false });
+      this.go(def?.id ?? 'index', { push: false, anchor: location.hash ? decodeURIComponent(location.hash.slice(1)) : undefined });
     });
 
     window.addEventListener('themechange', () => {
       this.dirty = true;
-      this.sheets.forEach((s) => s.sim?.redraw());
     });
 
     this.root.addEventListener('click', (e) => {
@@ -623,7 +633,8 @@ export class App {
       e.preventDefault();
       if (href === OVERVIEW_PATH) return this.enterOverview();
       const def = sheetFromPath(href);
-      if (def) this.go(def.id);
+      const hash = href.indexOf('#');
+      if (def) this.go(def.id, { anchor: hash > 0 ? href.slice(hash + 1) : undefined });
     });
 
     window.addEventListener('pointermove', (e) => {
@@ -664,7 +675,7 @@ export class App {
         this.stage.style.cursor = 'grabbing';
         return;
       }
-      if (e.pointerType === 'touch' && !this.traveling && !(e.target as Element).closest('[data-hscroll], input, .sim__canvas')) {
+      if (e.pointerType === 'touch' && !this.traveling && !(e.target as Element).closest('[data-hscroll], input, video')) {
         this.touch = { x: e.clientX, y: e.clientY, scroll: this.scrollTarget, axis: null, lastY: e.clientY, lastT: performance.now(), vy: 0, id: e.pointerId };
       }
     });

@@ -1,6 +1,10 @@
 import { escapeHtml } from '../core/util';
 
 const KEYWORDS: Record<string, Set<string>> = {
+  c: new Set('int char void return if else for while do struct union enum typedef const static unsigned signed long short sizeof break continue switch case default NULL pid_t size_t'.split(' ')),
+  ts: new Set('const let var function return if else for of in while async await class interface type export import from new this extends implements public private readonly null undefined true false throw try catch'.split(' ')),
+  python: new Set('def return if elif else for in while class import from as with try except finally raise None True False and or not lambda yield pass self async await'.split(' ')),
+  java: new Set('public private protected static final void int long boolean double class interface extends implements return if else for while new this null true false try catch throw throws import package'.split(' ')),
   go: new Set('func return if err nil for range defer var const type struct interface package import go select case switch default break continue map chan else'.split(' ')),
   rust: new Set('pub async fn let mut for in await return if else match impl struct enum use mod self Self where as move ref const static loop while Ok Err Some None'.split(' ')),
   kotlin: new Set('suspend fun val var if else return require null when is in object class data sealed override private public internal true false'.split(' ')),

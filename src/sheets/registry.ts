@@ -1,6 +1,6 @@
 import { projects, type Project } from '../content';
 
-export type SheetKind = 'index' | 'projects' | 'project' | 'lab' | 'about' | 'contact';
+export type SheetKind = 'index' | 'projects' | 'project' | 'skills' | 'path' | 'contact';
 
 /** Each region of the canvas has its own colour. */
 export type Hue = 'orange' | 'blue' | 'violet' | 'red';
@@ -26,21 +26,22 @@ export interface SheetDef {
   project?: Project;
 }
 
-const [relay, atlas, ledger] = projects;
+const [p1, p2, p3] = projects;
+const PROJECT_HUES: Hue[] = ['violet', 'blue', 'red'];
 
 /*
  * The project selector sits right of the index. The project pages hang on either side
  * of it, one right, one left, and so on, going down in the selector's order.
  */
 export const SHEETS: SheetDef[] = [
-  { id: 'index', num: 0, path: '/', kind: 'index', hue: 'orange', title: 'Index', sub: 'Point de départ', gx: 0, gy: 0, links: ['projets', 'about', 'lab'] },
-  { id: 'projets', num: 1, path: '/projets', kind: 'projects', hue: 'violet', title: 'Projets', sub: 'Choisir un projet', gx: 2.9, gy: -0.1, links: ['index', relay.slug, atlas.slug, ledger.slug, 'contact'] },
-  { id: relay.slug, num: 2, path: `/projets/${relay.slug}`, kind: 'project', hue: 'violet', title: relay.name, sub: relay.kind, gx: 4.35, gy: -1.0, links: ['projets', atlas.slug], project: relay },
-  { id: atlas.slug, num: 3, path: `/projets/${atlas.slug}`, kind: 'project', hue: 'blue', title: atlas.name, sub: atlas.kind, gx: 1.45, gy: 0.8, links: ['projets', ledger.slug], project: atlas },
-  { id: ledger.slug, num: 4, path: `/projets/${ledger.slug}`, kind: 'project', hue: 'red', title: ledger.name, sub: ledger.kind, gx: 4.35, gy: 1.0, links: ['projets', 'contact'], project: ledger },
-  { id: 'lab', num: 5, path: '/labo', kind: 'lab', hue: 'blue', title: 'Labo', sub: 'Compétences en marche', gx: -1.42, gy: 1.36, links: ['index', 'about'] },
-  { id: 'about', num: 6, path: '/a-propos', kind: 'about', hue: 'violet', title: 'À propos', sub: 'Qui, pourquoi', gx: -1.56, gy: -1.3, links: ['index', 'lab'] },
-  { id: 'contact', num: 7, path: '/contact', kind: 'contact', hue: 'orange', title: 'Contact', sub: 'Écrivez-moi', gx: 5.8, gy: 0.3, links: ['projets', ledger.slug] },
+  { id: 'index', num: 0, path: '/', kind: 'index', hue: 'orange', title: 'Accueil', sub: 'Qui je suis', gx: 0, gy: 0, links: ['projets', 'parcours', 'competences'] },
+  { id: 'projets', num: 1, path: '/projets', kind: 'projects', hue: 'violet', title: 'Projets', sub: 'Choisir un projet', gx: 2.9, gy: -0.1, links: ['index', p1.slug, p2.slug, p3.slug, 'contact'] },
+  { id: p1.slug, num: 2, path: `/projets/${p1.slug}`, kind: 'project', hue: PROJECT_HUES[0], title: p1.name, sub: p1.kind, gx: 4.35, gy: -1.0, links: ['projets', p2.slug], project: p1 },
+  { id: p2.slug, num: 3, path: `/projets/${p2.slug}`, kind: 'project', hue: PROJECT_HUES[1], title: p2.name, sub: p2.kind, gx: 1.45, gy: 0.8, links: ['projets', p3.slug], project: p2 },
+  { id: p3.slug, num: 4, path: `/projets/${p3.slug}`, kind: 'project', hue: PROJECT_HUES[2], title: p3.name, sub: p3.kind, gx: 4.35, gy: 1.0, links: ['projets', 'contact'], project: p3 },
+  { id: 'competences', num: 5, path: '/competences', kind: 'skills', hue: 'blue', title: 'Compétences', sub: 'Ce que je sais faire', gx: -1.42, gy: 1.36, links: ['index', 'parcours'] },
+  { id: 'parcours', num: 6, path: '/parcours', kind: 'path', hue: 'red', title: 'Parcours', sub: 'Formation, alternance', gx: -1.56, gy: -1.3, links: ['index', 'competences'] },
+  { id: 'contact', num: 7, path: '/contact', kind: 'contact', hue: 'orange', title: 'Contact', sub: 'M’écrire', gx: 5.8, gy: 0.3, links: ['projets', p3.slug] },
 ];
 
 /** Sheets listed in the navigation (project pages are reached through the selector). */
@@ -52,6 +53,8 @@ export const LAST_NUM = SHEETS.length - 1;
 export const OVERVIEW_PATH = '/carte';
 
 export function sheetFromPath(path: string): SheetDef | undefined {
-  const clean = path.replace(/\/+$/, '') || '/';
+  const clean = path.split('#')[0].replace(/\/+$/, '') || '/';
   return SHEETS.find((s) => s.path === clean);
 }
+
+export const sheetOfProject = (slug: string) => SHEETS.find((s) => s.kind === 'project' && s.id === slug);

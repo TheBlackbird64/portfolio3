@@ -299,13 +299,15 @@ svg {
 /* ------------------------------------------------------------- surfaces */
 
 /* blocks: frosted glass over the background, so their text stays readable */
-.index__status,
+.home__logo,
+.home__intro,
+.home__side,
 .slide__card,
-.logbox,
 .code,
-.sim,
-.skills,
-.portrait__frame {
+.ia,
+.skill-group,
+.soft .skill,
+.tl__card {
   border: 1px solid var(--line-2);
   background: color-mix(in srgb, var(--bg) 62%, transparent);
   -webkit-backdrop-filter: blur(12px);
@@ -313,18 +315,14 @@ svg {
 }
 
 /* key texts: no box, just a soft blur behind them that fades out at the edges */
-.lead,
 .statement,
-.proj-tagline,
-.proj-summary {
+.proj-tagline {
   position: relative;
   isolation: isolate;
 }
 
-.lead::before,
 .statement::before,
-.proj-tagline::before,
-.proj-summary::before {
+.proj-tagline::before {
   content: '';
   position: absolute;
   inset: -22px -32px;
