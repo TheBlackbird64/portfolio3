@@ -1,29 +1,36 @@
 import type { Geometry } from '../core/geometry';
-import type { Palette } from '../core/theme';
+import { currentTheme, type Palette } from '../core/theme';
 import { rng, smoothstep, type Cam } from '../core/util';
 import type { Hue, SheetDef } from '../sheets/registry';
 
 /*
- * Network field: nodes and links spread over several far planes, everywhere in the
- * background. A low-frequency noise thins them out, so some areas are dense, others
- * sparse or empty. Nodes drift, and links stretch and fade when their nodes move apart.
+ * Neural network field: neurons and synapses spread over several far planes, everywhere
+ * in the background. A low-frequency noise thins them out, so some areas are dense, others
+ * sparse or empty. Neurons drift; synapses are fine hairlines that fade when their ends move
+ * apart. Every now and then a signal runs along a synapse and the neuron it reaches lights up.
  */
 
-/** Global strength of the networks. Raise it to make them more visible. */
+/** Global strength of the network. Raise it to make it more visible. */
 export const NET_ALPHA = 1;
 
 /**
- * Planes, from far to near. `spacing`: mean distance between two nodes (px at zoom 1).
- * Near planes are looser, with bigger nodes, thicker links and stronger colour.
+ * Planes, from far to near. `spacing`: mean distance between two neurons (px at zoom 1).
+ * Near planes are looser, with bigger neurons, crisper links and stronger colour.
  */
 const PLANES = [
-  { d: 0.18, spacing: 210, seed: 707 },
-  { d: 0.36, spacing: 280, seed: 808 },
-  { d: 0.6, spacing: 360, seed: 909 },
+  { d: 0.2, spacing: 120, seed: 707 },
+  { d: 0.38, spacing: 170, seed: 808 },
+  { d: 0.6, spacing: 240, seed: 909 },
 ];
 
 /** Size of the dense / empty patches (px at zoom 1). */
-const PATCH = 820;
+const PATCH = 900;
+
+/** Share of the synapses that ever carry a signal. */
+const FIRING = 0.42;
+/** Part of its period a signal spends travelling, then lighting up its target. */
+const TRAVEL = 0.16;
+const FLASH = 0.09;
 
 /** Colour index: 0 = neutral, then one per hue. */
 const HUES: Hue[] = ['orange', 'violet', 'blue', 'red'];
@@ -43,10 +50,13 @@ interface Plane {
   phase: Float32Array;
   speed: Float32Array;
   color: Uint8Array;
-  /** Drawn as a bigger dot. */
+  /** Drawn bigger, with a halo and a ring. */
   hub: Uint8Array;
-  /** Flat list of node pairs. */
+  /** Flat list of node pairs, oriented: signals run from the first to the second. */
   edges: Uint32Array;
+  /** Signal schedule of each edge: period in seconds (0 = never fires) and phase. */
+  period: Float32Array;
+  offset: Float32Array;
   /** Links longer than this (plane units) fade out completely. */
   reach: number;
   /** Largest node drift, for culling. */
@@ -56,6 +66,8 @@ interface Plane {
   sx: Float32Array;
   sy: Float32Array;
   vis: Uint8Array;
+  /** How lit each neuron is this frame, 0 to 1. */
+  lit: Float32Array;
 }
 
 function hash(ix: number, iy: number, seed: number) {
@@ -82,17 +94,45 @@ function noise(x: number, y: number, seed: number) {
 
 const fbm = (x: number, y: number, seed: number) => noise(x, y, seed) * 0.65 + noise(x * 2.3 + 17.1, y * 2.3 - 4.7, seed + 1) * 0.35;
 
+function rgba(color: string, a: number) {
+  const m = color.match(/^#([0-9a-f]{6})$/i);
+  if (!m) return color;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+/** Pre-rendered soft halos, one per colour: much cheaper than a radial gradient per neuron. */
+const GLOW = 64;
+const glows = new Map<string, HTMLCanvasElement>();
+function glow(color: string) {
+  let c = glows.get(color);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = GLOW;
+  const g = c.getContext('2d')!;
+  const r = GLOW / 2;
+  const grad = g.createRadialGradient(r, r, 0, r, r, r);
+  grad.addColorStop(0, rgba(color, 1));
+  grad.addColorStop(0.18, rgba(color, 0.55));
+  grad.addColorStop(0.45, rgba(color, 0.16));
+  grad.addColorStop(1, rgba(color, 0));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, GLOW, GLOW);
+  glows.set(color, c);
+  return c;
+}
+
 export class NetworkField {
   private planes: Plane[] = [];
-  /** Nodes and links are drawn a bit finer on phones. */
+  /** Neurons and synapses are drawn a bit finer on phones. */
   private size = 1;
   /** Edges grouped by strength level and colour, so they can be stroked in a few batches. */
   private buckets: number[][] = Array.from({ length: LEVELS * COLORS }, () => []);
 
   build(geo: Geometry, sheets: SheetDef[], s: number) {
     const { sw, sh, bounds: b } = geo;
-    this.size = geo.compact ? 0.75 : 1;
-    // the spacing barely shrinks with the screen: a phone shows as many nodes per area as a desktop
+    this.size = geo.compact ? 0.8 : 1;
+    // the spacing barely shrinks with the screen: a phone shows as many neurons per area as a desktop
     const spread = Math.max(s * (geo.compact ? 0.7 : 1), 0.85);
     const anchors = sheets.map((def) => ({ hue: def.hue, ...geo.get(def.id).anchor }));
     const nearestHue = (x: number, y: number) => {
@@ -113,7 +153,7 @@ export class NetworkField {
       const R = (a: number, c: number) => a + (c - a) * rnd();
       const q = pi / (PLANES.length - 1);
       const sp = P.spacing * spread;
-      const reach = sp * 1.5;
+      const reach = sp * 1.35;
       // the camera only sweeps `bounds * d` of this plane, plus one screen and a half around it
       const x0 = b.x * P.d - sw * 1.5;
       const y0 = b.y * P.d - sh * 1.5;
@@ -129,16 +169,16 @@ export class NetworkField {
       const colors: number[] = [];
       for (let gy = 0; gy < rows; gy++)
         for (let gx = 0; gx < cols; gx++) {
-          const px = x0 + (gx + 0.5 + R(-0.42, 0.42)) * sp;
-          const py = y0 + (gy + 0.5 + R(-0.42, 0.42)) * sp;
-          const keep = 0.03 + 0.92 * smoothstep(0.3, 0.64, fbm(px / patch, py / patch, P.seed));
+          const px = x0 + (gx + 0.5 + R(-0.45, 0.45)) * sp;
+          const py = y0 + (gy + 0.5 + R(-0.45, 0.45)) * sp;
+          const keep = 0.04 + 0.92 * smoothstep(0.28, 0.62, fbm(px / patch, py / patch, P.seed));
           if (rnd() > keep) continue;
           grid[gy * cols + gx] = xs.length;
           xs.push(px);
           ys.push(py);
           cells.push(gx, gy);
           // colour comes in clusters, taking the hue of the section the plane sits behind
-          const colored = noise(px / (sp * 4), py / (sp * 4), P.seed + 99) > 0.68 - 0.14 * q || rnd() < 0.04;
+          const colored = noise(px / (sp * 4), py / (sp * 4), P.seed + 99) > 0.62 - 0.12 * q || rnd() < 0.05;
           colors.push(colored ? HUES.indexOf(nearestHue(px / P.d, py / P.d)) + 1 : 0);
         }
 
@@ -156,22 +196,25 @@ export class NetworkField {
         color: Uint8Array.from(colors),
         hub: new Uint8Array(n),
         edges: new Uint32Array(0),
+        period: new Float32Array(0),
+        offset: new Float32Array(0),
         reach,
-        amp: sp * 0.24,
+        amp: sp * 0.18,
         flow: { ax: R(20, 40) * s * (0.5 + q), ay: R(14, 30) * s * (0.5 + q), phase: R(0, 6.28) },
         sx: new Float32Array(n),
         sy: new Float32Array(n),
         vis: new Uint8Array(n),
+        lit: new Float32Array(n),
       };
       for (let i = 0; i < n; i++) {
-        L.ax[i] = sp * R(0.08, 0.24);
-        L.ay[i] = sp * R(0.08, 0.24);
+        L.ax[i] = sp * R(0.05, 0.18);
+        L.ay[i] = sp * R(0.05, 0.18);
         L.phase[i] = R(0, 6.28);
-        L.speed[i] = R(0.1, 0.26);
-        L.hub[i] = rnd() < 0.14 ? 1 : 0;
+        L.speed[i] = R(0.08, 0.2);
+        L.hub[i] = rnd() < 0.1 ? 1 : 0;
       }
 
-      // links: every node reaches for its 1 to 3 nearest neighbours
+      // synapses: every neuron reaches for its 2 to 4 nearest neighbours (hubs for a few more)
       const seen = new Set<number>();
       const edges: number[] = [];
       const near: { j: number; dd: number }[] = [];
@@ -188,16 +231,24 @@ export class NetworkField {
             if (dd < (reach * 1.05) ** 2) near.push({ j, dd });
           }
         near.sort((a, c) => a.dd - c.dd);
-        const want = 1 + Math.floor(rnd() * 3);
+        const want = 2 + Math.floor(rnd() * 3) + (L.hub[i] ? 2 : 0);
         for (let m = 0; m < Math.min(want, near.length); m++) {
           const j = near[m].j;
           const key = Math.min(i, j) * n + Math.max(i, j);
-          if (seen.has(key) || rnd() < 0.12) continue;
+          if (seen.has(key) || rnd() < 0.1) continue;
           seen.add(key);
-          edges.push(i, j);
+          if (rnd() < 0.5) edges.push(i, j);
+          else edges.push(j, i);
         }
       }
       L.edges = Uint32Array.from(edges);
+      const m = edges.length / 2;
+      L.period = new Float32Array(m);
+      L.offset = new Float32Array(m);
+      for (let e = 0; e < m; e++) {
+        L.period[e] = rnd() < FIRING ? R(5, 14) : 0;
+        L.offset[e] = rnd();
+      }
       return L;
     });
   }
@@ -205,19 +256,26 @@ export class NetworkField {
   /** Draws every plane, far first. */
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Cam, P: Palette, t: number, alpha: number) {
     const z = cam.z;
+    const dark = currentTheme() === 'dark';
+    // light adds up on a dark background; on a light one, glows would only grey it out
+    const blend: GlobalCompositeOperation = dark ? 'lighter' : 'source-over';
+    const glowK = dark ? 1 : 0.45;
     const neutral = P.deco;
     const colorOf = (c: number) => (c ? P.hues[HUES[c - 1]] : neutral);
 
     for (const L of this.planes) {
-      const { q, x, y, ax, ay, phase, speed, sx, sy, vis, color, hub, edges } = L;
+      const { q, x, y, ax, ay, phase, speed, sx, sy, vis, lit, color, hub, edges, period, offset } = L;
       const zE = Math.pow(z, L.d);
       const zS = zE * this.size;
       const ox = w / 2 - cam.x * z * L.d + L.flow.ax * Math.sin(t * 0.05 + L.flow.phase) * zE;
       const oy = h / 2 - cam.y * z * L.d + L.flow.ay * Math.cos(t * 0.04 + L.flow.phase * 1.7) * zE;
+      // far planes are dimmer, as if seen through haze
+      const depth = 0.45 + 0.55 * q;
 
-      // node positions, only around the screen (a link can't be longer than `reach`)
+      // neuron positions, only around the screen (a link can't be longer than `reach`)
       const m = (L.reach + L.amp) * zE + 12;
       for (let i = 0; i < L.n; i++) {
+        lit[i] = 0;
         const bx = ox + x[i] * zE;
         const by = oy + y[i] * zE;
         if (bx < -m || bx > w + m || by < -m || by > h + m) {
@@ -229,23 +287,24 @@ export class NetworkField {
         sy[i] = by + ay[i] * Math.cos(t * speed[i] * 0.87 + phase[i] * 1.3) * zE;
       }
 
-      // links fade out as their nodes drift apart, and come back when they get closer
+      // synapses fade out as their neurons drift apart, and come back when they get closer
       for (const bk of this.buckets) bk.length = 0;
-      const r0 = L.reach * 0.62 * zE;
+      const r0 = L.reach * 0.45 * zE;
       const r1 = L.reach * zE;
+      ctx.globalCompositeOperation = 'source-over';
       for (let e = 0; e < edges.length; e += 2) {
         const i = edges[e];
         const j = edges[e + 1];
         if (!vis[i] || !vis[j]) continue;
         const f = 1 - smoothstep(r0, r1, Math.hypot(sx[j] - sx[i], sy[j] - sy[i]));
-        if (f < 0.06) continue;
+        if (f < 0.05) continue;
         const lvl = Math.min(LEVELS - 1, (f * LEVELS) | 0);
         this.buckets[lvl * COLORS + (color[i] || color[j])].push(i, j);
       }
-      ctx.lineWidth = (2.2 + 2 * q) * zS;
+      ctx.lineWidth = Math.max(0.5, (0.6 + 0.6 * q) * zS);
       ctx.lineCap = 'round';
       for (let lvl = 0; lvl < LEVELS; lvl++) {
-        const la = (lvl + 1) / LEVELS;
+        const la = ((lvl + 1) / LEVELS) ** 1.4;
         for (let c = 0; c < COLORS; c++) {
           const bk = this.buckets[lvl * COLORS + c];
           if (!bk.length) continue;
@@ -254,37 +313,111 @@ export class NetworkField {
             ctx.moveTo(sx[bk[e]], sy[bk[e]]);
             ctx.lineTo(sx[bk[e + 1]], sy[bk[e + 1]]);
           }
-          // a neutral base, then a coloured pass that gets stronger up close
-          ctx.globalAlpha = (0.09 + 0.08 * q) * la * alpha;
-          ctx.strokeStyle = neutral;
+          ctx.strokeStyle = colorOf(c);
+          ctx.globalAlpha = (c ? 0.22 + 0.06 * q : 0.11 + 0.03 * q) * la * alpha;
           ctx.stroke();
-          if (c) {
-            ctx.globalAlpha = (0.05 + 0.16 * q) * la * alpha;
-            ctx.strokeStyle = colorOf(c);
-            ctx.stroke();
-          }
         }
       }
 
-      // nodes: filled dots, bigger for the hubs (one batched path per colour and size)
-      const dot = Math.max(1.5, (2.8 + 2.6 * q) * zS);
-      const ring = Math.max(3, (5 + 4.5 * q) * zS);
+      // signals: a short comet running along the synapse, then its target neuron lights up
+      ctx.globalCompositeOperation = blend;
+      const sw = Math.max(0.8, (1 + 0.9 * q) * zS);
+      const headR = (7 + 7 * q) * zS;
+      for (let e = 0, k = 0; e < edges.length; e += 2, k++) {
+        const pe = period[k];
+        if (!pe) continue;
+        const i = edges[e];
+        const j = edges[e + 1];
+        if (!vis[i] || !vis[j]) continue;
+        const u = (t / pe + offset[k]) % 1;
+        if (u >= TRAVEL + FLASH) continue;
+        const dx = sx[j] - sx[i];
+        const dy = sy[j] - sy[i];
+        const f = 1 - smoothstep(r0, r1, Math.hypot(dx, dy));
+        if (f < 0.35) continue;
+        if (u >= TRAVEL) {
+          const fl = 1 - (u - TRAVEL) / FLASH;
+          if (fl * f > lit[j]) lit[j] = fl * f;
+          continue;
+        }
+        const p = u / TRAVEL;
+        // ease in and out, so the signal seems to leave and land
+        const s1 = p * p * (3 - 2 * p);
+        const s0 = Math.max(0, s1 - 0.32);
+        const hx = sx[i] + dx * s1;
+        const hy = sy[i] + dy * s1;
+        const tx = sx[i] + dx * s0;
+        const ty = sy[i] + dy * s0;
+        const col = colorOf(color[i] || color[j]);
+        const env = Math.sin(Math.PI * p) ** 0.5 * f * alpha * depth;
+        const g = ctx.createLinearGradient(tx, ty, hx, hy);
+        g.addColorStop(0, rgba(col, 0));
+        g.addColorStop(1, rgba(col, (color[i] || color[j] ? 0.85 : 0.55) * glowK));
+        ctx.globalAlpha = env;
+        ctx.strokeStyle = g;
+        ctx.lineWidth = sw;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+        ctx.globalAlpha = env * 0.7 * glowK;
+        ctx.drawImage(glow(col), hx - headR, hy - headR, headR * 2, headR * 2);
+      }
+
+      // halos: always around hubs, and on every neuron a signal just reached
+      const halo = (12 + 12 * q) * zS;
+      for (let i = 0; i < L.n; i++) {
+        if (!vis[i]) continue;
+        const a = (hub[i] ? 0.16 + 0.12 * q : 0) + lit[i] * 0.75;
+        if (a < 0.02) continue;
+        const r = halo * (hub[i] ? 1.3 : 1) * (1 + 0.5 * lit[i]);
+        ctx.globalAlpha = a * alpha * depth * glowK * (color[i] ? 1 : 0.6);
+        ctx.drawImage(glow(colorOf(color[i])), sx[i] - r, sy[i] - r, r * 2, r * 2);
+      }
+
+      // neurons: crisp cores (one batched path per colour and size), rings around the hubs
+      ctx.globalCompositeOperation = 'source-over';
+      const dot = Math.max(1, (1.4 + 1.2 * q) * zS);
+      const core = Math.max(1.8, (2.6 + 1.8 * q) * zS);
+      const ring = Math.max(4, (6.5 + 4 * q) * zS);
+      ctx.lineWidth = Math.max(0.6, 0.8 * zS);
       for (let c = 0; c < COLORS; c++) {
-        ctx.fillStyle = colorOf(c);
+        const col = colorOf(c);
+        ctx.fillStyle = col;
+        ctx.strokeStyle = col;
         for (const big of [0, 1]) {
-          const r = big ? ring : dot;
+          const r = big ? core : dot;
           ctx.beginPath();
           for (let i = 0; i < L.n; i++) {
             if (!vis[i] || color[i] !== c || hub[i] !== big) continue;
             ctx.moveTo(sx[i] + r, sy[i]);
             ctx.arc(sx[i], sy[i], r, 0, TAU);
           }
-          ctx.globalAlpha = (c ? 0.36 + 0.4 * q : 0.22 + 0.28 * q) * alpha;
+          ctx.globalAlpha = (c ? 0.5 + 0.35 * q : 0.28 + 0.22 * q) * alpha;
           ctx.fill();
         }
+        ctx.beginPath();
+        for (let i = 0; i < L.n; i++) {
+          if (!vis[i] || color[i] !== c || !hub[i]) continue;
+          ctx.moveTo(sx[i] + ring, sy[i]);
+          ctx.arc(sx[i], sy[i], ring, 0, TAU);
+        }
+        ctx.globalAlpha = (c ? 0.32 + 0.2 * q : 0.16 + 0.1 * q) * alpha;
+        ctx.stroke();
+      }
+      // lit neurons flare up for a moment
+      for (let i = 0; i < L.n; i++) {
+        if (!vis[i] || lit[i] < 0.05) continue;
+        const r = (hub[i] ? core : dot) * (1 + 0.6 * lit[i]);
+        ctx.globalAlpha = lit[i] * 0.9 * alpha;
+        ctx.fillStyle = dark ? '#ffffff' : colorOf(color[i]);
+        ctx.beginPath();
+        ctx.arc(sx[i], sy[i], r * 0.7, 0, TAU);
+        ctx.fill();
       }
     }
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.lineCap = 'butt';
   }
 }

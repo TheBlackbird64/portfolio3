@@ -5,9 +5,10 @@ import type { Hue, SheetDef } from '../sheets/registry';
 import { NET_ALPHA, NetworkField } from './network';
 
 /*
- * Abstract background: slowly drifting rectangles, gathered in two opposite
- * corners of every sheet (in that sheet's colour), plus a sparse field in between.
- * Every shape lives at its own depth, so camera moves produce parallax.
+ * Abstract background: a neural network spread over several far planes, plus slowly
+ * drifting rectangles gathered in two opposite corners of every sheet (in that sheet's
+ * colour) and along its margins. Every shape lives at its own depth, so camera moves
+ * produce parallax.
  */
 
 const enum Kind {
@@ -38,15 +39,7 @@ interface Deco {
   /** Direction pointing away from the cluster corner (for gradients). */
   ix: number;
   iy: number;
-  /**
-   * Far backdrop layer: coordinates are in the layer's own (compressed) space and
-   * the depth is applied as is, so these planes always lag far behind the camera.
-   */
-  deep?: boolean;
 }
-
-/** Global knob for the far backdrop rectangle planes. Raise it to make them more visible. */
-const BACKDROP_ALPHA = 2.3;
 
 export interface DrawState {
   cam: Cam;
@@ -138,115 +131,10 @@ export class Background {
       }
     }
 
-    // sparse field between sheets
-    const rnd = rng(424242);
-    const b = geo.bounds;
-    const cell = 560;
-    for (let x = b.x - 1400; x < b.x + b.w + 1400; x += cell)
-      for (let y = b.y - 1000; y < b.y + b.h + 1000; y += cell) {
-        if (rnd() > 0.3) continue;
-        const px = x + rnd() * cell;
-        const py = y + rnd() * cell;
-        if (geo.hit(px, py, 80)) continue;
-        const r = rnd();
-        const d = 0.55 + rnd() * 0.9;
-        const base = { home: null, x: px, y: py, d, ax: 4 + rnd() * 10, ay: 4 + rnd() * 10, phase: rnd() * 6.28, speed: 0.15 + rnd() * 0.3, ix: 1, iy: 1, hue: null };
-        const o = 0.6 + 0.6 * d; // nearer = less transparent
-        if (r < 0.5) out.push({ ...base, w: 4, h: 4, kind: Kind.Solid, alpha: 0.32 * o });
-        else if (r < 0.85) {
-          const sz = 10 + rnd() * 18;
-          out.push({ ...base, w: sz, h: sz, kind: Kind.Stroke, alpha: 0.18 * o });
-        } else out.push({ ...base, w: 40 + rnd() * 90, h: 1, kind: Kind.Fill, alpha: 0.18 * o });
-      }
-
-    this.backdrop(out, geo, sheets, s);
     this.field.build(geo, sheets, s);
 
     // draw far shapes first
     this.decos = out.sort((a, b) => a.d - b.d);
-  }
-
-  /**
-   * Several faint planes of rectangles spread over the whole canvas, each one further away:
-   * when the camera travels from one sheet to the next, the far planes barely move.
-   */
-  private backdrop(out: Deco[], geo: Geometry, sheets: SheetDef[], s: number) {
-    const { sw, sh, bounds: b } = geo;
-    const k = geo.compact ? 0.65 : 1;
-    // shapes shrink with the screen, but their spacing barely does: same density as on desktop
-    const spread = Math.max(s * k, 0.85);
-    const anchors = sheets.map((def) => ({ hue: def.hue, ...geo.get(def.id).anchor }));
-    const nearestHue = (x: number, y: number) => {
-      let best = anchors[0];
-      let bd = Infinity;
-      for (const a of anchors) {
-        const dd = (a.x - x) ** 2 + (a.y - y) ** 2;
-        if (dd < bd) {
-          bd = dd;
-          best = a;
-        }
-      }
-      return best.hue;
-    };
-
-    // `opacity`: nearer planes are less transparent
-    const layers = [
-      { d: 0.16, cell: 560, keep: 0.1, seed: 101, opacity: 0.85 },
-      { d: 0.32, cell: 420, keep: 0.2, seed: 202, opacity: 1.2 },
-      { d: 0.5, cell: 320, keep: 0.22, seed: 303, opacity: 1.6 },
-    ];
-    for (const [li, L] of layers.entries()) {
-      const rnd = rng(L.seed);
-      const R = (a: number, c: number) => a + (c - a) * rnd();
-      const cell = L.cell * spread;
-      // the camera only sweeps `bounds * d` of this plane, plus one screen around it
-      const x0 = b.x * L.d - sw * 1.5;
-      const x1 = (b.x + b.w) * L.d + sw * 1.5;
-      const y0 = b.y * L.d - sh * 1.5;
-      const y1 = (b.y + b.h) * L.d + sh * 1.5;
-      for (let gx = x0; gx < x1; gx += cell)
-        for (let gy = y0; gy < y1; gy += cell) {
-          if (rnd() > L.keep) continue;
-          const px = snap8(gx + R(0, cell * 0.6));
-          const py = snap8(gy + R(0, cell * 0.6));
-          const tinted = rnd() < 0.4;
-          const hue = tinted ? nearestHue(px / L.d, py / L.d) : null;
-          const base = {
-            home: null,
-            d: L.d + R(-0.03, 0.03),
-            ax: R(1, 4),
-            ay: R(1, 5),
-            phase: R(0, 6.28),
-            speed: R(0.08, 0.2),
-            ix: 1,
-            iy: 1,
-            deep: true,
-            hue,
-          };
-          const sz = (a: number, c: number) => Math.max(8, snap8(R(a, c) * s * k));
-          const tint = (tinted ? 1.8 : 1) * L.opacity;
-          const r = rnd();
-          if (li === 0) {
-            // far: large soft panels, sometimes outlined
-            const w = sz(180, 440);
-            const h = sz(120, 320);
-            out.push({ ...base, x: px, y: py, w, h, kind: Kind.Fill, alpha: 0.022 * tint });
-            if (r < 0.45) out.push({ ...base, x: px, y: py, w, h, kind: Kind.Stroke, alpha: 0.05 * tint });
-          } else if (li === 1) {
-            // middle: outlined frames, a few panels and dot grids
-            if (r < 0.6) out.push({ ...base, x: px, y: py, w: sz(80, 240), h: sz(60, 180), kind: Kind.Stroke, alpha: 0.065 * tint });
-            else if (r < 0.85) out.push({ ...base, x: px, y: py, w: sz(60, 160), h: sz(40, 120), kind: Kind.Fill, alpha: 0.03 * tint });
-            else out.push({ ...base, x: px, y: py, w: sz(48, 96), h: sz(32, 64), kind: Kind.Dots, alpha: 0.1 * L.opacity });
-          } else {
-            // nearest backdrop plane: small frames, hairlines and specks
-            if (r < 0.55) {
-              const q = sz(24, 96);
-              out.push({ ...base, x: px, y: py, w: q, h: rnd() < 0.5 ? q : sz(16, 64), kind: Kind.Stroke, alpha: 0.085 * tint });
-            } else if (r < 0.75) out.push({ ...base, x: px, y: py, w: sz(60, 200), h: 1, kind: Kind.Fill, alpha: 0.07 * L.opacity });
-            else out.push({ ...base, x: px, y: py, w: 4, h: 4, kind: Kind.Solid, alpha: (tinted ? 0.3 : 0.12) * L.opacity });
-          }
-        }
-    }
   }
 
   private cluster(
@@ -332,17 +220,16 @@ export class Background {
     const pf = smoothstep(0.22, 0.75, z) * st.motion;
     const t = st.time * st.motion;
     const fade = this.intro * (st.overview ? 0.55 : 1);
-    // backdrop planes only cover what the camera sees near zoom 1: hide them when zoomed far out
+    // the network planes only cover what the camera sees near zoom 1: hide them when zoomed far out
     const deepFade = smoothstep(0.3, 0.6, z);
     const anchors = new Map<string, { x: number; y: number }>();
     for (const [id, g] of geo.map) anchors.set(id, g.anchor);
 
-    // networks sit behind every rectangle (they still move with their own depth)
+    // the network fills the background; rectangles only frame the sheets' corners and margins
     const netAlpha = fade * deepFade * NET_ALPHA;
     if (netAlpha > 0.01) this.field.draw(ctx, w, h, cam, P, t, netAlpha);
     for (const r of this.decos) {
-      if (r.deep && deepFade < 0.01) continue;
-      const d = r.deep ? r.d : 1 + (r.d - 1) * pf;
+      const d = 1 + (r.d - 1) * pf;
       const zE = Math.pow(z, d);
       let ox: number;
       let oy: number;
@@ -360,7 +247,7 @@ export class Background {
       const y = h / 2 + oy + (r.y + dy) * zE;
       const color = r.hue ? P.hues[r.hue] : P.deco;
       const soft = r.hue && (r.kind === Kind.Glow || r.kind === Kind.Gradient || r.kind === Kind.Fill) ? wash : 1;
-      const a = r.alpha * soft * (0.8 + 0.2 * Math.sin(t * r.speed * 0.7 + r.phase * 2.3)) * fade * (r.deep ? deepFade * BACKDROP_ALPHA : 1);
+      const a = r.alpha * soft * (0.8 + 0.2 * Math.sin(t * r.speed * 0.7 + r.phase * 2.3)) * fade;
       if (a < 0.004) continue;
 
       if (r.kind === Kind.Glow) {
