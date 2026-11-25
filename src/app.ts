@@ -122,6 +122,7 @@ export class App {
       if (picker)
         sheet.picker = new Picker(picker, (_i, hue) => {
           el.style.setProperty('--accent', `var(--${hue})`);
+          this.bg.setHue(def.id, hue, def.hue);
           if (this.current === sheet && !this.overview) this.setChromeHue(hue);
         });
       this.sheets.push(sheet);

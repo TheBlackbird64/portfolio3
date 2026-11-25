@@ -32,6 +32,12 @@ interface Deco {
   kind: Kind;
   hue: Hue | null;
   alpha: number;
+  /**
+   * Scroll (from the sheet's top) at which the shape sits exactly where it was laid out:
+   * depth only shifts it as the camera moves away from there. Without it, far shapes at
+   * the bottom of a tall sheet drift off screen by the time the reader gets there.
+   */
+  pivot: number;
   /** Direction pointing away from the cluster corner (for gradients). */
   ix: number;
   iy: number;
@@ -57,6 +63,20 @@ function rgba(color: string, a: number) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
 
+/** Blend of two #rrggbb colours (t = 0: a, 1: b). */
+function mixHex(a: string, b: string, t: number) {
+  const pa = a.match(/^#([0-9a-f]{6})$/i);
+  const pb = b.match(/^#([0-9a-f]{6})$/i);
+  if (!pa || !pb || t >= 1) return b;
+  const na = parseInt(pa[1], 16);
+  const nb = parseInt(pb[1], 16);
+  const c = (s: number) => Math.round(((na >> s) & 255) + (((nb >> s) & 255) - ((na >> s) & 255)) * t);
+  return `#${((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, '0')}`;
+}
+
+/** How long a sheet's shapes take to fade into a new colour (ms). */
+const HUE_FADE = 600;
+
 export class Background {
   readonly canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d')!;
@@ -67,6 +87,8 @@ export class Background {
   private field = new NetworkField();
   /** Global fade used by the intro. */
   intro = 0;
+  /** Sheets whose shapes have taken another colour than their own (the project picker). */
+  private hueSwap = new Map<string, { from: Hue; to: Hue; t0: number }>();
 
   constructor() {
     this.canvas.className = 'bg-canvas';
@@ -81,6 +103,14 @@ export class Background {
     this.canvas.height = Math.round(h * this.dpr);
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
+  }
+
+  /** Recolours a sheet's coloured shapes, fading from the colour they show now. */
+  setHue(sheetId: string, hue: Hue, own: Hue) {
+    const cur = this.hueSwap.get(sheetId);
+    const from = cur ? cur.to : own;
+    if (from === hue) return;
+    this.hueSwap.set(sheetId, { from, to: hue, t0: performance.now() });
   }
 
   /* ------------------------------------------------------------ composition */
@@ -109,7 +139,7 @@ export class Background {
               [cx, bottom - 12],
             ];
       const band = { x: geo.margin, top: geo.insetTop, bottom: geo.insetBottom };
-      for (const [cx, cy] of corners) this.cluster(out, def, cx, cy, -Math.sign(cx), cy < 0 ? 1 : -1, rnd, s, geo.compact, band);
+      for (const [cx, cy] of corners) this.cluster(out, def, cx, cy, -Math.sign(cx), cy < 0 ? 1 : -1, rnd, s, geo.compact, band, cy < 0 ? 0 : g.maxScroll);
 
       // tall sheets: a few small shapes in the side margins, so scrolling has depth too
       // (sparser on phones, whose sheets are much taller and margins much thinner)
@@ -119,7 +149,7 @@ export class Background {
         const side = k % 2 ? 1 : -1;
         const y = top + k * stride + (rnd() - 0.5) * 160;
         const x = side * (sw / 2 - geo.margin * (0.3 + rnd() * 0.3));
-        const base = { home: def.id, ix: -side, iy: 1 };
+        const base = { home: def.id, ix: -side, iy: 1, pivot: clamp(y, 0, g.maxScroll) };
         const sz = snap8(14 + rnd() * 18) || 8;
         out.push({ ...base, x: x - sz / 2, y, w: sz, h: sz, d: 1.25 + rnd() * 0.15, kind: Kind.Stroke, hue: null, alpha: 0.3 });
         out.push({ ...base, x: x + side * -18, y: y + sz + 14, w: 5, h: 5, d: 1.38, kind: Kind.Solid, hue: def.hue, alpha: 0.9 });
@@ -144,6 +174,7 @@ export class Background {
     s: number,
     compact: boolean,
     band: { x: number; top: number; bottom: number },
+    pivot: number,
   ) {
     const R = (a: number, b: number) => a + (b - a) * rnd();
     const k = compact ? 0.6 : 1;
@@ -173,14 +204,15 @@ export class Background {
         kind,
         hue,
         alpha,
+        pivot,
         ix,
         iy,
       });
     };
 
-    out.push({ home: def.id, x: cx, y: cy, w: R(340, 480) * s * k, h: 0, d: 0.7, kind: Kind.Glow, hue: def.hue, alpha: 0.14, ix, iy });
+    out.push({ home: def.id, x: cx, y: cy, w: R(340, 480) * s * k, h: 0, d: 0.7, kind: Kind.Glow, hue: def.hue, alpha: 0.14, pivot, ix, iy });
     // soft, large pieces may run under the content
-    add(R(-90, -20), R(-110, -30), R(240, 360), R(260, 400), 0.78, Kind.Gradient, def.hue, R(0.3, 0.4));
+    add(R(-90, -20), R(-90, -30), R(340, 460), R(190, 270), 0.78, Kind.Gradient, def.hue, R(0.3, 0.4));
     add(R(20, 70), R(30, 90), R(150, 240), R(110, 190), 0.88, Kind.Stroke, null, 0.22);
     add(R(-30, 30), R(120, 200), R(70, 140), R(50, 90), 0.95, Kind.Fill, def.hue, 0.22);
     // crisp pieces stay in the margins
@@ -218,7 +250,18 @@ export class Background {
     // the network planes only cover what the camera sees near zoom 1: hide them when zoomed far out
     const deepFade = smoothstep(0.3, 0.6, z);
     const anchors = new Map<string, { x: number; y: number }>();
-    for (const [id, g] of geo.map) anchors.set(id, g.anchor);
+    // colours of the sheets whose shapes are being (or have been) recoloured
+    const now = performance.now();
+    const swapped = new Map<string, string>();
+    for (const [id, sw] of this.hueSwap) {
+      const k = st.motion ? clamp((now - sw.t0) / HUE_FADE, 0, 1) : 1;
+      swapped.set(id, mixHex(P.hues[sw.from], P.hues[sw.to], k * k * (3 - 2 * k)));
+    }
+    const slots = new Map<string, { x: number; y: number; w: number; h: number }>();
+    for (const [id, g] of geo.map) {
+      anchors.set(id, g.anchor);
+      slots.set(id, g.slot);
+    }
 
     // the network fills the background; rectangles only frame the sheets' corners and margins
     const netAlpha = fade * deepFade * NET_ALPHA * (light ? 1.3 : 1);
@@ -228,19 +271,26 @@ export class Background {
       const zE = Math.pow(z, d);
       let ox: number;
       let oy: number;
+      let away = 0;
       if (r.home) {
         const A = anchors.get(r.home)!;
         ox = (A.x - cam.x) * z * d;
-        oy = (A.y - cam.y) * z * d;
+        oy = (A.y + r.pivot - cam.y) * z * d - r.pivot * zE;
+        // a shape belongs to its own sheet: depth makes far shapes lag behind the camera,
+        // which would drag a neighbour's shapes onto this screen, so they fade out there
+        const slot = slots.get(r.home)!;
+        const gx = Math.max(0, Math.abs(cam.x - (slot.x + slot.w / 2)) - slot.w / 2) / geo.sw;
+        const gy = Math.max(0, slot.y - cam.y, cam.y - (slot.y + slot.h)) / geo.sh;
+        away = smoothstep(0.05, 0.35, Math.max(gx, gy)) * pf;
       } else {
         ox = -cam.x * z * d;
         oy = -cam.y * z * d;
       }
       const x = w / 2 + ox + r.x * zE;
       const y = h / 2 + oy + r.y * zE;
-      const color = r.hue ? P.hues[r.hue] : P.deco;
+      const color = r.hue ? ((r.home && swapped.get(r.home)) ?? P.hues[r.hue]) : P.deco;
       const soft = r.hue && (r.kind === Kind.Glow || r.kind === Kind.Gradient || r.kind === Kind.Fill) ? wash : 1;
-      const a = r.alpha * soft * fade;
+      const a = r.alpha * soft * fade * (1 - away);
       if (a < 0.004) continue;
 
       if (r.kind === Kind.Glow) {

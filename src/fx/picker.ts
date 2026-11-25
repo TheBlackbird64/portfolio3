@@ -150,15 +150,11 @@ export class Picker {
   private hide(s: Slide) {
     gsap.killTweensOf(s.parts);
     gsap.set(s.parts, { autoAlpha: 0, y: 0 });
-    const outline = s.el.querySelector<SVGRectElement>('.slide__card > .trace rect');
-    if (outline) gsap.set(outline, { strokeDashoffset: 1 });
   }
 
   private show(s: Slide) {
     gsap.killTweensOf(s.parts);
     gsap.set(s.parts, { autoAlpha: 1, y: 0, clearProps: 'transform,clipPath' });
-    const outline = s.el.querySelector<SVGRectElement>('.slide__card > .trace rect');
-    if (outline) gsap.set(outline, { strokeDashoffset: 0 });
   }
 
   /** Redraws one part of a slide, the moment the band uncovers it. */
@@ -176,8 +172,6 @@ export class Picker {
     }
     gsap.fromTo(el, { autoAlpha: 0, y: 22 * dir }, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'expo.out', clearProps: 'transform' });
     if (el.dataset.redraw === 'card') {
-      const outline = el.querySelector<SVGRectElement>(':scope > .trace rect');
-      if (outline) gsap.fromTo(outline, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.85, ease: 'power3.inOut' });
       gsap.fromTo(
         el.querySelectorAll('.status > div, .status__cta'),
         { autoAlpha: 0, y: 12 * dir },

@@ -29,7 +29,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  * down; the tail sets off after it (same easing) before the head is home, so the line
  * erases itself from behind. Driven from JS so it behaves the same in every browser.
  */
-const LOOPED = '.home__intro, .code, .ia, .skill-group';
+const LOOPED = '.home__intro, .code, .ia, .slide__card';
 /** Buttons: the outline draws itself while hovered (or focused). */
 const ON_HOVER = '.btn';
 
@@ -93,7 +93,20 @@ function addTrace(el: HTMLElement, hover: boolean) {
   }
 }
 
+/** Blocks without the moving lines: a small composition sits on their top-left corner. */
+const CORNERED = '.home__photo, .home__logo, .skill-group, .soft .skill, .tl__card, .problems li';
+
+function addCorner(el: HTMLElement) {
+  if (el.querySelector(':scope > .corner')) return;
+  const c = document.createElement('span');
+  c.className = 'corner';
+  c.setAttribute('aria-hidden', 'true');
+  c.innerHTML = '<i></i><i></i><i></i>';
+  el.append(c);
+}
+
 export function addTraces(root: ParentNode) {
+  for (const el of root.querySelectorAll<HTMLElement>(CORNERED)) addCorner(el);
   for (const el of root.querySelectorAll<HTMLElement>(LOOPED)) addTrace(el, false);
   for (const el of root.querySelectorAll<HTMLElement>(ON_HOVER)) addTrace(el, true);
   if (!running && loops.length) {

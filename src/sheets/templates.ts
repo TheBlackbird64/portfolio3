@@ -63,7 +63,7 @@ function indexSheet(def: SheetDef) {
   const contact = sheetOf('contact');
   const logo = site.logo
     ? `<img src="${site.logo}" alt="" />`
-    : `<span class="home__initials">${site.initials}</span><span class="home__logo-dot" aria-hidden="true"></span>`;
+    : `<span class="home__initials">${site.initials}</span>`;
   const photo = site.photo
     ? `<img src="${site.photo}" alt="Portrait de ${site.firstName} ${site.lastName}" />`
     : `<span class="home__photo-label">Photo</span>`;
@@ -92,8 +92,6 @@ function indexSheet(def: SheetDef) {
 
 /* --------------------------------------------------------------- projects */
 
-const OUTLINE = `<svg class="trace" aria-hidden="true"><rect x="0" y="0" width="100%" height="100%" pathLength="1"/></svg>`;
-
 /** One project per screen: scrolling swaps them under a sweeping band (see fx/picker.ts). */
 function projectsSheet(def: SheetDef) {
   const items = SHEETS.filter((s) => s.kind === 'project');
@@ -114,7 +112,6 @@ function projectsSheet(def: SheetDef) {
             <div><dt>Stack</dt><dd>${p.stack.join(' · ')}</dd></div>
           </dl>
           <div class="status__cta"><a class="btn btn--accent" href="${s.path}">Voir le projet ${ARROW}</a></div>
-          ${OUTLINE}
         </div>
       </article>`;
     })
@@ -275,7 +272,8 @@ function proofLink(pr: Proof) {
   const p = projects.find((x) => x.slug === pr.project);
   if (!def || !p) return '';
   const href = pr.section ? `${def.path}#${pr.section}` : def.path;
-  return `<a class="proof" href="${href}" style="--accent: var(--${def.hue})"><b>${p.name}</b>${pr.section ? `<span>${SECTION_LABELS[pr.section]}</span>` : ''}${ARROW}</a>`;
+  // in the page's own colour: one colour per project made the skills look patchy
+  return `<a class="proof" href="${href}"><b>${p.name}</b>${pr.section ? `<span>${SECTION_LABELS[pr.section]}</span>` : ''}${ARROW}</a>`;
 }
 
 const skillItem = (s: Skill, attrs = '') => `
@@ -422,7 +420,9 @@ const BUILDERS = { index: indexSheet, projects: projectsSheet, project: projectS
 
 export function buildSheet(def: SheetDef): HTMLElement {
   const el = document.createElement('section');
-  el.className = `sheet sheet--${def.kind}`;
+  // which corners the background decorates (see Background.build): odd sheets top-left and
+  // bottom-right, even ones top-right and bottom-left; the content steps aside there
+  el.className = `sheet sheet--${def.kind} ${def.num % 2 ? 'sheet--tl' : 'sheet--tr'}`;
   el.id = `sheet-${def.id}`;
   el.dataset.sheet = def.id;
   el.style.setProperty('--accent', `var(--${def.hue})`);
