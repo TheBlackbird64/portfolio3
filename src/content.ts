@@ -23,12 +23,6 @@ export const site = {
     'Passionné d’informatique et de sciences, je suis étudiant en BUT Informatique et développeur en alternance. Curieux de nature, j’aime explorer de nouvelles technologies, comprendre les systèmes dans leur profondeur et transformer des idées en <em>projets concrets.</em>',
     'Du développement logiciel aux systèmes bas niveau, en passant par le web et les réseaux, je prends plaisir à apprendre, expérimenter et relever de nouveaux défis techniques.',
   ],
-  /** Quelques repères affichés sous la présentation. PLACEHOLDER */
-  facts: [
-    { label: 'Formation', value: 'BUT Informatique' },
-    { label: 'Rythme', value: 'Alternance' },
-    { label: 'Basé à', value: 'Ville, France' },
-  ],
   // PLACEHOLDER
   email: 'prenom.nom@exemple.fr',
   /** Ce que tu cherches (page Contact). PLACEHOLDER */

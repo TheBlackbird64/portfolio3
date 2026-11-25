@@ -23,30 +23,81 @@ export function bindCopy(root: ParentNode) {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/** Text boxes: the outline draws itself, holds, then erases, in a loop. */
+/**
+ * Text boxes: two lines run round the box in opposite directions, the second a little
+ * further out. Over one cycle the head goes all the way round, speeding up then slowing
+ * down; the tail sets off after it (same easing) before the head is home, so the line
+ * erases itself from behind. Driven from JS so it behaves the same in every browser.
+ */
 const LOOPED = '.home__intro, .code, .ia, .skill-group';
-/** Buttons: same animation, but only while hovered (or focused). */
+/** Buttons: the outline draws itself while hovered (or focused). */
 const ON_HOVER = '.btn';
 
-function addTrace(el: HTMLElement, hover: boolean) {
-  if (el.classList.contains('has-trace')) return;
+/** Share of the cycle the head takes to go round. */
+const HEAD_END = 0.62;
+/** When the tail sets off (share of the cycle): before the head is home. */
+const TAIL_START = 0.28;
+
+/** Slow start, fast middle, slow end (≈ cubic-bezier(0.65, 0, 0.35, 1)). */
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
+
+interface Loop {
+  rect: SVGRectElement;
+  /** +1: clockwise, -1: the other way round. */
+  dir: 1 | -1;
+  dur: number;
+  phase: number;
+}
+
+const loops: Loop[] = [];
+let running = false;
+
+function tick(now: number) {
+  const s = now / 1000;
+  for (const l of loops) {
+    const t = ((s + l.phase) % l.dur) / l.dur;
+    const head = easeInOut(clamp01(t / HEAD_END));
+    const tail = easeInOut(clamp01((t - TAIL_START) / HEAD_END));
+    l.rect.style.strokeDasharray = `${Math.max(head - tail, 0).toFixed(4)} 2`;
+    l.rect.style.strokeDashoffset = (l.dir > 0 ? -tail : head - 1).toFixed(4);
+  }
+  requestAnimationFrame(tick);
+}
+
+function traceSvg(cls: string) {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'trace');
+  svg.setAttribute('class', cls);
   svg.setAttribute('aria-hidden', 'true');
   const rect = document.createElementNS(SVG_NS, 'rect');
   for (const [k, v] of Object.entries({ x: '0', y: '0', width: '100%', height: '100%', pathLength: '1' })) rect.setAttribute(k, v);
   svg.append(rect);
-  if (!hover) {
-    // each box has its own pace and phase so they never pulse together
-    const dur = 3.5 + Math.random() * 1.5;
-    svg.style.setProperty('--trace-dur', `${dur.toFixed(2)}s`);
-    svg.style.setProperty('--trace-delay', `${(-Math.random() * dur).toFixed(2)}s`);
-  }
+  return svg;
+}
+
+function addTrace(el: HTMLElement, hover: boolean) {
+  if (el.classList.contains('has-trace')) return;
   el.classList.add('has-trace', hover ? 'has-trace--hover' : 'has-trace--loop');
-  el.append(svg);
+  if (hover) {
+    el.append(traceSvg('trace'));
+    return;
+  }
+  const inner = traceSvg('trace');
+  const outer = traceSvg('trace trace--out');
+  el.append(inner, outer);
+  // every line has its own random pace and delay: the two lines of a box run out of step,
+  // and no two boxes pulse together (the outer one runs the other way round)
+  for (const [svg, dir] of [[inner, 1], [outer, -1]] as const) {
+    const dur = 4.5 + Math.random() * 1.5;
+    loops.push({ rect: svg.firstElementChild as SVGRectElement, dir, dur, phase: Math.random() * dur });
+  }
 }
 
 export function addTraces(root: ParentNode) {
   for (const el of root.querySelectorAll<HTMLElement>(LOOPED)) addTrace(el, false);
   for (const el of root.querySelectorAll<HTMLElement>(ON_HOVER)) addTrace(el, true);
+  if (!running && loops.length) {
+    running = true;
+    requestAnimationFrame(tick);
+  }
 }

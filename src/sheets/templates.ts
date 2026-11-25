@@ -71,7 +71,6 @@ function indexSheet(def: SheetDef) {
   return `
   ${head(def)}
   <div class="home">
-    <div class="home__logo" data-reveal aria-hidden="true">${logo}</div>
     <h1 class="hero-name" data-hero-name aria-label="${site.firstName} ${site.lastName}">
       ${nameLine(site.firstName)} ${nameLine(site.lastName)}
     </h1>
@@ -81,14 +80,13 @@ function indexSheet(def: SheetDef) {
       <div class="box__head"><span>À propos</span></div>
       <div class="home__text">${site.intro.map((t) => `<p>${t}</p>`).join('')}</div>
     </div>
-    <aside class="home__side" aria-label="En bref" data-reveal>
-      <div class="box__head"><span>En bref</span>${live('En alternance')}</div>
-      <dl class="status">${site.facts.map((f) => `<div><dt>${f.label}</dt><dd>${f.value}</dd></div>`).join('')}</dl>
-      <div class="status__cta home__cta">
+    <div class="home__side" data-reveal>
+      <div class="home__logo" aria-hidden="true">${logo}</div>
+      <div class="home__cta">
         <a class="btn btn--accent" href="${picker.path}">Voir mes projets ${ARROW}</a>
         <a class="btn" href="${contact.path}">Me contacter</a>
       </div>
-    </aside>
+    </div>
   </div>`;
 }
 

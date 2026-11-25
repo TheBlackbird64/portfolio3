@@ -44,7 +44,7 @@ export const currentTheme = (): ThemeName =>
 
 export function setTheme(t: ThemeName) {
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#ecebe6' : '#0a0a0b');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f4f4f1' : '#0a0a0b');
   palette = read();
   try {
     localStorage.setItem('theme', t);

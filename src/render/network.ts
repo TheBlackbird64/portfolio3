@@ -259,7 +259,8 @@ export class NetworkField {
     const dark = currentTheme() === 'dark';
     // light adds up on a dark background; on a light one, glows would only grey it out
     const blend: GlobalCompositeOperation = dark ? 'lighter' : 'source-over';
-    const glowK = dark ? 1 : 0.45;
+    // halos are light: none on the light theme, where they would only smudge the paper
+    const glowK = dark ? 1 : 0;
     const neutral = P.deco;
     const colorOf = (c: number) => (c ? P.hues[HUES[c - 1]] : neutral);
 
@@ -314,7 +315,7 @@ export class NetworkField {
             ctx.lineTo(sx[bk[e + 1]], sy[bk[e + 1]]);
           }
           ctx.strokeStyle = colorOf(c);
-          ctx.globalAlpha = (c ? 0.22 + 0.06 * q : 0.11 + 0.03 * q) * la * alpha;
+          ctx.globalAlpha = Math.min(1, (c ? 0.22 + 0.06 * q : 0.11 + 0.03 * q) * la * alpha);
           ctx.stroke();
         }
       }
@@ -352,15 +353,15 @@ export class NetworkField {
         const env = Math.sin(Math.PI * p) ** 0.5 * f * alpha * depth;
         const g = ctx.createLinearGradient(tx, ty, hx, hy);
         g.addColorStop(0, rgba(col, 0));
-        g.addColorStop(1, rgba(col, (color[i] || color[j] ? 0.85 : 0.55) * glowK));
-        ctx.globalAlpha = env;
+        g.addColorStop(1, rgba(col, color[i] || color[j] ? 0.85 : 0.55));
+        ctx.globalAlpha = Math.min(1, env);
         ctx.strokeStyle = g;
         ctx.lineWidth = sw;
         ctx.beginPath();
         ctx.moveTo(tx, ty);
         ctx.lineTo(hx, hy);
         ctx.stroke();
-        ctx.globalAlpha = env * 0.7 * glowK;
+        ctx.globalAlpha = Math.min(1, env * 0.7 * glowK);
         ctx.drawImage(glow(col), hx - headR, hy - headR, headR * 2, headR * 2);
       }
 
@@ -371,7 +372,7 @@ export class NetworkField {
         const a = (hub[i] ? 0.16 + 0.12 * q : 0) + lit[i] * 0.75;
         if (a < 0.02) continue;
         const r = halo * (hub[i] ? 1.3 : 1) * (1 + 0.5 * lit[i]);
-        ctx.globalAlpha = a * alpha * depth * glowK * (color[i] ? 1 : 0.6);
+        ctx.globalAlpha = Math.min(1, a * alpha * depth * glowK * (color[i] ? 1 : 0.6));
         ctx.drawImage(glow(colorOf(color[i])), sx[i] - r, sy[i] - r, r * 2, r * 2);
       }
 
@@ -393,7 +394,7 @@ export class NetworkField {
             ctx.moveTo(sx[i] + r, sy[i]);
             ctx.arc(sx[i], sy[i], r, 0, TAU);
           }
-          ctx.globalAlpha = (c ? 0.5 + 0.35 * q : 0.28 + 0.22 * q) * alpha;
+          ctx.globalAlpha = Math.min(1, (c ? 0.5 + 0.35 * q : 0.28 + 0.22 * q) * alpha);
           ctx.fill();
         }
         ctx.beginPath();
@@ -402,14 +403,14 @@ export class NetworkField {
           ctx.moveTo(sx[i] + ring, sy[i]);
           ctx.arc(sx[i], sy[i], ring, 0, TAU);
         }
-        ctx.globalAlpha = (c ? 0.32 + 0.2 * q : 0.16 + 0.1 * q) * alpha;
+        ctx.globalAlpha = Math.min(1, (c ? 0.32 + 0.2 * q : 0.16 + 0.1 * q) * alpha);
         ctx.stroke();
       }
       // lit neurons flare up for a moment
       for (let i = 0; i < L.n; i++) {
         if (!vis[i] || lit[i] < 0.05) continue;
         const r = (hub[i] ? core : dot) * (1 + 0.6 * lit[i]);
-        ctx.globalAlpha = lit[i] * 0.9 * alpha;
+        ctx.globalAlpha = Math.min(1, lit[i] * 0.9 * alpha);
         ctx.fillStyle = dark ? '#ffffff' : colorOf(color[i]);
         ctx.beginPath();
         ctx.arc(sx[i], sy[i], r * 0.7, 0, TAU);

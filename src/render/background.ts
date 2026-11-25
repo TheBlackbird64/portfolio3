@@ -6,7 +6,7 @@ import { NET_ALPHA, NetworkField } from './network';
 
 /*
  * Abstract background: a neural network spread over several far planes, plus slowly
- * drifting rectangles gathered in two opposite corners of every sheet (in that sheet's
+ * static rectangles gathered in two opposite corners of every sheet (in that sheet's
  * colour) and along its margins. Every shape lives at its own depth, so camera moves
  * produce parallax.
  */
@@ -32,10 +32,6 @@ interface Deco {
   kind: Kind;
   hue: Hue | null;
   alpha: number;
-  ax: number;
-  ay: number;
-  phase: number;
-  speed: number;
   /** Direction pointing away from the cluster corner (for gradients). */
   ix: number;
   iy: number;
@@ -123,7 +119,7 @@ export class Background {
         const side = k % 2 ? 1 : -1;
         const y = top + k * stride + (rnd() - 0.5) * 160;
         const x = side * (sw / 2 - geo.margin * (0.3 + rnd() * 0.3));
-        const base = { home: def.id, ax: 4 + rnd() * 6, ay: 6 + rnd() * 8, phase: rnd() * 6.28, speed: 0.25 + rnd() * 0.3, ix: -side, iy: 1 };
+        const base = { home: def.id, ix: -side, iy: 1 };
         const sz = snap8(14 + rnd() * 18) || 8;
         out.push({ ...base, x: x - sz / 2, y, w: sz, h: sz, d: 1.25 + rnd() * 0.15, kind: Kind.Stroke, hue: null, alpha: 0.3 });
         out.push({ ...base, x: x + side * -18, y: y + sz + 14, w: 5, h: 5, d: 1.38, kind: Kind.Solid, hue: def.hue, alpha: 0.9 });
@@ -156,7 +152,7 @@ export class Background {
      * px, py: distance of the rect's near corner from the cluster corner, measured inward.
      * `edge` shapes are kept inside the margins so they never sit on top of the text.
      */
-    const add = (px: number, py: number, w: number, h: number, d: number, kind: Kind, hue: Hue | null, alpha: number, drift = 1, edge = false) => {
+    const add = (px: number, py: number, w: number, h: number, d: number, kind: Kind, hue: Hue | null, alpha: number, edge = false) => {
       const W = Math.max(1, snap8(w * s * k) || w);
       const H = Math.max(1, snap8(h * s * k) || h);
       let qx = px * s * k;
@@ -177,32 +173,28 @@ export class Background {
         kind,
         hue,
         alpha,
-        ax: R(2, 7) * drift,
-        ay: R(3, 9) * drift,
-        phase: R(0, 6.28),
-        speed: R(0.18, 0.42),
         ix,
         iy,
       });
     };
 
-    out.push({ home: def.id, x: cx, y: cy, w: R(340, 480) * s * k, h: 0, d: 0.7, kind: Kind.Glow, hue: def.hue, alpha: 0.14, ax: 6, ay: 6, phase: R(0, 6.28), speed: 0.12, ix, iy });
+    out.push({ home: def.id, x: cx, y: cy, w: R(340, 480) * s * k, h: 0, d: 0.7, kind: Kind.Glow, hue: def.hue, alpha: 0.14, ix, iy });
     // soft, large pieces may run under the content
-    add(R(-90, -20), R(-110, -30), R(240, 360), R(260, 400), 0.78, Kind.Gradient, def.hue, R(0.3, 0.4), 0.6);
-    add(R(20, 70), R(30, 90), R(150, 240), R(110, 190), 0.88, Kind.Stroke, null, 0.22, 0.8);
+    add(R(-90, -20), R(-110, -30), R(240, 360), R(260, 400), 0.78, Kind.Gradient, def.hue, R(0.3, 0.4));
+    add(R(20, 70), R(30, 90), R(150, 240), R(110, 190), 0.88, Kind.Stroke, null, 0.22);
     add(R(-30, 30), R(120, 200), R(70, 140), R(50, 90), 0.95, Kind.Fill, def.hue, 0.22);
     // crisp pieces stay in the margins
-    add(R(120, 260), R(10, 60), R(60, 110), R(40, 70), 1.0, Kind.Stroke, def.hue, 0.75, 1, true);
-    add(R(10, 50), R(150, 240), 64, 40, 1.06, Kind.Dots, null, 0.6, 1, true);
+    add(R(120, 260), R(10, 60), R(60, 110), R(40, 70), 1.0, Kind.Stroke, def.hue, 0.75, true);
+    add(R(10, 50), R(150, 240), 64, 40, 1.06, Kind.Dots, null, 0.6, true);
     const sq = R(16, 34);
-    add(R(30, 160), R(30, 160), sq, sq, 1.18, Kind.Solid, def.hue, 0.95, 1, true);
+    add(R(30, 160), R(30, 160), sq, sq, 1.18, Kind.Solid, def.hue, 0.95, true);
     // small specks: fewer on phones, where the cluster is squeezed into a much smaller area
     const specks = compact ? 1 : 3;
     for (let i = 0; i < specks; i++) {
       const sz = R(10, 22);
-      add(R(20, 280), R(20, 280), sz, sz, R(1.1, 1.3), Kind.Stroke, null, 0.5, 1.4, true);
+      add(R(20, 280), R(20, 280), sz, sz, R(1.1, 1.3), Kind.Stroke, null, 0.5, true);
     }
-    for (let i = 0; i < specks; i++) add(R(20, 300), R(20, 300), 5, 5, R(1.15, 1.4), Kind.Solid, rnd() < 0.5 ? def.hue : null, 0.85, 1.6, true);
+    for (let i = 0; i < specks; i++) add(R(20, 300), R(20, 300), 5, 5, R(1.15, 1.4), Kind.Solid, rnd() < 0.5 ? def.hue : null, 0.85, true);
   }
 
   /* ----------------------------------------------------------------- draw */
@@ -210,8 +202,11 @@ export class Background {
   draw(st: DrawState) {
     const { ctx, w, h, dpr } = this;
     const P = getPalette();
-    // on a light background, coloured washes read as stains: keep them much fainter
-    const wash = currentTheme() === 'light' ? 0.35 : 1;
+    // Light theme = « paper »: glows, gradients and translucent colour fills are light
+    // effects that only work on black; on white they turn into salmon stains. There,
+    // only crisp shapes remain (outlines, solid squares, dots) and the network is inked.
+    const light = currentTheme() === 'light';
+    const wash = light ? 0 : 1;
     const { cam, geo } = st;
     const z = cam.z;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -226,7 +221,7 @@ export class Background {
     for (const [id, g] of geo.map) anchors.set(id, g.anchor);
 
     // the network fills the background; rectangles only frame the sheets' corners and margins
-    const netAlpha = fade * deepFade * NET_ALPHA;
+    const netAlpha = fade * deepFade * NET_ALPHA * (light ? 1.3 : 1);
     if (netAlpha > 0.01) this.field.draw(ctx, w, h, cam, P, t, netAlpha);
     for (const r of this.decos) {
       const d = 1 + (r.d - 1) * pf;
@@ -241,13 +236,11 @@ export class Background {
         ox = -cam.x * z * d;
         oy = -cam.y * z * d;
       }
-      const dx = r.ax * Math.sin(t * r.speed + r.phase);
-      const dy = r.ay * Math.cos(t * r.speed * 0.83 + r.phase * 1.7);
-      const x = w / 2 + ox + (r.x + dx) * zE;
-      const y = h / 2 + oy + (r.y + dy) * zE;
+      const x = w / 2 + ox + r.x * zE;
+      const y = h / 2 + oy + r.y * zE;
       const color = r.hue ? P.hues[r.hue] : P.deco;
       const soft = r.hue && (r.kind === Kind.Glow || r.kind === Kind.Gradient || r.kind === Kind.Fill) ? wash : 1;
-      const a = r.alpha * soft * (0.8 + 0.2 * Math.sin(t * r.speed * 0.7 + r.phase * 2.3)) * fade;
+      const a = r.alpha * soft * fade;
       if (a < 0.004) continue;
 
       if (r.kind === Kind.Glow) {

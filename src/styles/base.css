@@ -199,6 +199,33 @@ svg {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
+/* light theme (« paper »): a translucent tint turns salmon on white, so colour is either
+   solid or absent — the main button is filled, the others are outlined in ink */
+:root[data-theme='light'] .btn {
+  background: transparent;
+  border-color: var(--line-3);
+}
+
+:root[data-theme='light'] .btn:hover,
+:root[data-theme='light'] .btn:focus-visible {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+:root[data-theme='light'] .btn--accent {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+:root[data-theme='light'] .btn--accent > svg:not(.trace) {
+  color: var(--on-accent);
+}
+
+:root[data-theme='light'] .btn--accent:hover,
+:root[data-theme='light'] .btn--accent:focus-visible {
+  background: color-mix(in srgb, var(--accent) 86%, #000000);
+}
+
 .btn--sm {
   height: 36px;
   padding: 0 14px;
@@ -252,9 +279,28 @@ svg {
   stroke-dashoffset: 1;
 }
 
-/* text boxes: always running, each at its own pace */
+/* text boxes: two lines run round the box in opposite directions (driven by
+   fx/details.ts, which sets their dash on every frame) */
 .has-trace--loop > .trace rect {
-  animation: trace var(--trace-dur, 4s) var(--trace-delay, 0s) infinite;
+  stroke-dasharray: 0 2;
+}
+
+/* the outer line, set a few pixels out, runs the other way round */
+.has-trace--loop > .trace--out {
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+}
+
+.has-trace--loop > .trace--out rect {
+  opacity: 0.55;
+}
+
+/* the moving lines are the only outline: no static border underneath */
+@media (prefers-reduced-motion: no-preference) {
+  .has-trace--loop {
+    border-color: transparent !important;
+  }
 }
 
 /* buttons: the outline draws itself all around when the pointer comes in,
@@ -267,22 +313,6 @@ svg {
 .has-trace--hover:focus-visible > .trace rect {
   stroke-dashoffset: 0;
   transition-duration: 0.7s;
-}
-
-@keyframes trace {
-  0% {
-    stroke-dashoffset: 1;
-    animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
-  }
-  40%,
-  52% {
-    stroke-dashoffset: 0;
-    animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
-  }
-  92%,
-  100% {
-    stroke-dashoffset: -1;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -298,10 +328,9 @@ svg {
 
 /* ------------------------------------------------------------- surfaces */
 
-/* blocks: frosted glass over the background, so their text stays readable */
+/* blocks: no fill, just a light blur of what lies behind them */
 .home__logo,
 .home__intro,
-.home__side,
 .slide__card,
 .code,
 .ia,
@@ -309,9 +338,14 @@ svg {
 .soft .skill,
 .tl__card {
   border: 1px solid var(--line-2);
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+/* on paper, the blur alone lets the network lines run through the text: the blocks
+   take the page's own colour, so they look empty but keep the lines out */
+:root[data-theme='light'] :is(.home__logo, .home__intro, .slide__card, .code, .ia, .skill-group, .soft .skill, .tl__card, .problems li) {
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
 }
 
 /* key texts: no box, just a soft blur behind them that fades out at the edges */
