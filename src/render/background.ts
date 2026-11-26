@@ -74,6 +74,9 @@ function mixHex(a: string, b: string, t: number) {
   return `#${((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, '0')}`;
 }
 
+/** Interval between two redraws of the network's slow layer while the camera is still (ms). */
+const SLOW_LAYER_MS = 1000 / 10;
+
 /** How long a sheet's shapes take to fade into a new colour (ms). */
 const HUE_FADE = 600;
 
@@ -85,6 +88,12 @@ export class Background {
   private h = 1;
   private decos: Deco[] = [];
   private field = new NetworkField();
+  /** The network's slow layer (synapses, neurons), redrawn only when needed: see draw(). */
+  private layer = document.createElement('canvas');
+  private lctx = this.layer.getContext('2d')!;
+  /** What the slow layer was last drawn with, to tell when it must be redrawn. */
+  private layerKey = '';
+  private layerAt = -Infinity;
   /** Global fade used by the intro. */
   intro = 0;
   /** Sheets whose shapes have taken another colour than their own (the project picker). */
@@ -101,6 +110,9 @@ export class Background {
     this.h = h;
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
+    this.layer.width = this.canvas.width;
+    this.layer.height = this.canvas.height;
+    this.layerKey = '';
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
   }
@@ -158,6 +170,7 @@ export class Background {
     }
 
     this.field.build(geo, sheets, s);
+    this.layerKey = '';
 
     // draw far shapes first
     this.decos = out.sort((a, b) => a.d - b.d);
@@ -265,7 +278,25 @@ export class Background {
 
     // the network fills the background; rectangles only frame the sheets' corners and margins
     const netAlpha = fade * deepFade * NET_ALPHA * (light ? 1.3 : 1);
-    if (netAlpha > 0.01) this.field.draw(ctx, w, h, cam, P, t, netAlpha);
+    if (netAlpha > 0.01) {
+      // The synapses are the heaviest thing to draw, and the neurons barely move: while the
+      // camera holds still, their layer is redrawn 10 times a second only (every frame as
+      // soon as anything else changes); the signals running along them stay smooth.
+      const key = `${cam.x}|${cam.y}|${z}|${netAlpha.toFixed(3)}|${currentTheme()}`;
+      const now = performance.now();
+      if (key !== this.layerKey || now - this.layerAt >= SLOW_LAYER_MS) {
+        this.layerKey = key;
+        this.layerAt = now;
+        const l = this.lctx;
+        l.setTransform(dpr, 0, 0, dpr, 0, 0);
+        l.clearRect(0, 0, w, h);
+        this.field.drawSlow(l, w, h, cam, P, t, netAlpha);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(this.layer, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.field.drawFast(ctx, P, t, netAlpha);
+    }
     for (const r of this.decos) {
       const d = 1 + (r.d - 1) * pf;
       const zE = Math.pow(z, d);

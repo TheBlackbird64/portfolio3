@@ -328,7 +328,9 @@ svg {
 
 /* ------------------------------------------------------------- surfaces */
 
-/* blocks: no fill, just a light blur of what lies behind them */
+/* blocks: a translucent fill of the page's colour that quiets the network behind them.
+   (A backdrop blur looked about the same but had to be recomputed on every frame of the
+   animated background, for every block of every sheet: by far the heaviest thing here.) */
 .home__logo,
 .home__intro,
 .slide__card,
@@ -336,10 +338,10 @@ svg {
 .ia,
 .skill-group,
 .soft .skill,
-.tl__card {
+.tl__card,
+.problems li {
   border: 1px solid var(--line-2);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
 }
 
 /* standard for every block without the moving lines: a small solid square on the
@@ -407,7 +409,7 @@ svg {
   background: color-mix(in srgb, var(--bg) 88%, transparent);
 }
 
-/* key texts: no box, just a soft blur behind them that fades out at the edges */
+/* key texts: no box, just a soft veil behind them that fades out at the edges */
 .statement,
 .proj-tagline {
   position: relative;
@@ -421,9 +423,7 @@ svg {
   inset: -22px -32px;
   z-index: -1;
   pointer-events: none;
-  background: color-mix(in srgb, var(--bg) 40%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
   --feather-x: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
   --feather-y: linear-gradient(to bottom, transparent, #000 22px, #000 calc(100% - 22px), transparent);
   -webkit-mask-image: var(--feather-x), var(--feather-y);

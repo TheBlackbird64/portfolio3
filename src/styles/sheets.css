@@ -663,9 +663,6 @@
 .problems li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
-  border: 1px solid var(--line-2);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
 }
 
 .problems__col {
@@ -1417,8 +1414,6 @@
 .tl__item--future .tl__card {
   border-style: dashed;
   background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 .tl__item--future .tl__mark i {

@@ -64,6 +64,9 @@ function chromeHtml() {
   </div>`;
 }
 
+/** Frame rate of the background while the camera holds still. */
+const BG_IDLE_FPS = 24;
+
 export class App {
   private stage!: HTMLElement;
   private world!: HTMLElement;
@@ -95,7 +98,8 @@ export class App {
   private drag: { x: number; y: number; camX: number; camY: number; moved: boolean; id: number } | null = null;
   private touch: { x: number; y: number; scroll: number; axis: 'x' | 'y' | null; lastY: number; lastT: number; vy: number; id: number } | null = null;
   private time = 0;
-  private bgSkip = false;
+  /** Time since the background was last drawn while nothing else moved (s). */
+  private bgIdle = 0;
   /** Section to scroll to once the camera has arrived (from a link like /projets/x#demarche). */
   private pendingAnchor: string | null = null;
 
@@ -194,12 +198,17 @@ export class App {
 
     if (this.dirty) {
       this.dirty = false;
+      this.bgIdle = 0;
       this.render();
       this.drawBackground();
     } else if (!reducedMotion.matches) {
-      // the background breathes on its own: 30 fps is plenty when nothing else moves
-      this.bgSkip = !this.bgSkip;
-      if (!this.bgSkip) this.drawBackground();
+      // the background breathes on its own: 24 fps is plenty when nothing else moves
+      this.bgIdle += dt;
+      // carry the remainder over, so a 60 Hz screen alternates 2 and 3 frames (24 on average)
+      if (this.bgIdle >= 1 / BG_IDLE_FPS) {
+        this.bgIdle = Math.min(this.bgIdle - 1 / BG_IDLE_FPS, 1 / BG_IDLE_FPS);
+        this.drawBackground();
+      }
     }
   }
 

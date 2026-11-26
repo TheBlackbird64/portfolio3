@@ -68,6 +68,8 @@ interface Plane {
   vis: Uint8Array;
   /** How lit each neuron is this frame, 0 to 1. */
   lit: Float32Array;
+  /** Scale and link reach of the last slow pass, which the fast pass follows. */
+  view?: { zS: number; depth: number; r0: number; r1: number };
 }
 
 function hash(ix: number, iy: number, seed: number) {
@@ -253,19 +255,23 @@ export class NetworkField {
     });
   }
 
-  /** Draws every plane, far first. */
-  draw(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Cam, P: Palette, t: number, alpha: number) {
+  /**
+   * Slow layer, far plane first: synapses, neurons and the hubs' halos. The synapses are by
+   * far the costliest thing on the page for the GPU (many fine anti-aliased lines), and the
+   * neurons drift very slowly, so the caller redraws this layer only a few times a second
+   * while the camera is still (and on every frame when it moves). Also places the neurons,
+   * which the signals (fast layer) then follow.
+   */
+  drawSlow(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Cam, P: Palette, t: number, alpha: number) {
     const z = cam.z;
     const dark = currentTheme() === 'dark';
-    // light adds up on a dark background; on a light one, glows would only grey it out
-    const blend: GlobalCompositeOperation = dark ? 'lighter' : 'source-over';
     // halos are light: none on the light theme, where they would only smudge the paper
     const glowK = dark ? 1 : 0;
     const neutral = P.deco;
     const colorOf = (c: number) => (c ? P.hues[HUES[c - 1]] : neutral);
 
     for (const L of this.planes) {
-      const { q, x, y, ax, ay, phase, speed, sx, sy, vis, lit, color, hub, edges, period, offset } = L;
+      const { q, x, y, ax, ay, phase, speed, sx, sy, vis, color, hub, edges } = L;
       const zE = Math.pow(z, L.d);
       const zS = zE * this.size;
       const ox = w / 2 - cam.x * z * L.d + L.flow.ax * Math.sin(t * 0.05 + L.flow.phase) * zE;
@@ -276,7 +282,6 @@ export class NetworkField {
       // neuron positions, only around the screen (a link can't be longer than `reach`)
       const m = (L.reach + L.amp) * zE + 12;
       for (let i = 0; i < L.n; i++) {
-        lit[i] = 0;
         const bx = ox + x[i] * zE;
         const by = oy + y[i] * zE;
         if (bx < -m || bx > w + m || by < -m || by > h + m) {
@@ -292,6 +297,7 @@ export class NetworkField {
       for (const bk of this.buckets) bk.length = 0;
       const r0 = L.reach * 0.45 * zE;
       const r1 = L.reach * zE;
+      L.view = { zS, depth, r0, r1 };
       ctx.globalCompositeOperation = 'source-over';
       for (let e = 0; e < edges.length; e += 2) {
         const i = edges[e];
@@ -319,6 +325,71 @@ export class NetworkField {
           ctx.stroke();
         }
       }
+
+      // the hubs' halos
+      if (glowK) {
+        ctx.globalCompositeOperation = 'lighter';
+        const r = (12 + 12 * q) * zS * 1.3;
+        for (let i = 0; i < L.n; i++) {
+          if (!vis[i] || !hub[i]) continue;
+          ctx.globalAlpha = Math.min(1, (0.16 + 0.12 * q) * alpha * depth * (color[i] ? 1 : 0.6));
+          ctx.drawImage(glow(colorOf(color[i])), sx[i] - r, sy[i] - r, r * 2, r * 2);
+        }
+      }
+
+      // neurons: crisp cores (one batched path per colour and size), rings around the hubs
+      ctx.globalCompositeOperation = 'source-over';
+      const dot = Math.max(1, (1.4 + 1.2 * q) * zS);
+      const core = Math.max(1.8, (2.6 + 1.8 * q) * zS);
+      const ring = Math.max(4, (6.5 + 4 * q) * zS);
+      ctx.lineWidth = Math.max(0.6, 0.8 * zS);
+      for (let c = 0; c < COLORS; c++) {
+        const col = colorOf(c);
+        ctx.fillStyle = col;
+        ctx.strokeStyle = col;
+        for (const big of [0, 1]) {
+          const r = big ? core : dot;
+          ctx.beginPath();
+          for (let i = 0; i < L.n; i++) {
+            if (!vis[i] || color[i] !== c || hub[i] !== big) continue;
+            ctx.moveTo(sx[i] + r, sy[i]);
+            ctx.arc(sx[i], sy[i], r, 0, TAU);
+          }
+          ctx.globalAlpha = Math.min(1, (c ? 0.5 + 0.35 * q : 0.28 + 0.22 * q) * alpha);
+          ctx.fill();
+        }
+        ctx.beginPath();
+        for (let i = 0; i < L.n; i++) {
+          if (!vis[i] || color[i] !== c || !hub[i]) continue;
+          ctx.moveTo(sx[i] + ring, sy[i]);
+          ctx.arc(sx[i], sy[i], ring, 0, TAU);
+        }
+        ctx.globalAlpha = Math.min(1, (c ? 0.32 + 0.2 * q : 0.16 + 0.1 * q) * alpha);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineCap = 'butt';
+  }
+
+  /**
+   * Fast layer, drawn on every frame over the slow one: the signals running along the
+   * synapses, and the neurons they light up. Cheap, and the only fast motion of the network.
+   */
+  drawFast(ctx: CanvasRenderingContext2D, P: Palette, t: number, alpha: number) {
+    const dark = currentTheme() === 'dark';
+    // light adds up on a dark background; on a light one, glows would only grey it out
+    const blend: GlobalCompositeOperation = dark ? 'lighter' : 'source-over';
+    const glowK = dark ? 1 : 0;
+    const neutral = P.deco;
+    const colorOf = (c: number) => (c ? P.hues[HUES[c - 1]] : neutral);
+
+    for (const L of this.planes) {
+      const { q, sx, sy, vis, lit, color, hub, edges, period, offset } = L;
+      if (!L.view) continue;
+      const { zS, depth, r0, r1 } = L.view;
+      lit.fill(0);
 
       // signals: a short comet running along the synapse, then its target neuron lights up
       ctx.globalCompositeOperation = blend;
@@ -365,51 +436,21 @@ export class NetworkField {
         ctx.drawImage(glow(col), hx - headR, hy - headR, headR * 2, headR * 2);
       }
 
-      // halos: always around hubs, and on every neuron a signal just reached
+      // the neurons a signal just reached: a halo, and the core flaring up for a moment
       const halo = (12 + 12 * q) * zS;
-      for (let i = 0; i < L.n; i++) {
-        if (!vis[i]) continue;
-        const a = (hub[i] ? 0.16 + 0.12 * q : 0) + lit[i] * 0.75;
-        if (a < 0.02) continue;
-        const r = halo * (hub[i] ? 1.3 : 1) * (1 + 0.5 * lit[i]);
-        ctx.globalAlpha = Math.min(1, a * alpha * depth * glowK * (color[i] ? 1 : 0.6));
-        ctx.drawImage(glow(colorOf(color[i])), sx[i] - r, sy[i] - r, r * 2, r * 2);
-      }
-
-      // neurons: crisp cores (one batched path per colour and size), rings around the hubs
-      ctx.globalCompositeOperation = 'source-over';
       const dot = Math.max(1, (1.4 + 1.2 * q) * zS);
       const core = Math.max(1.8, (2.6 + 1.8 * q) * zS);
-      const ring = Math.max(4, (6.5 + 4 * q) * zS);
-      ctx.lineWidth = Math.max(0.6, 0.8 * zS);
-      for (let c = 0; c < COLORS; c++) {
-        const col = colorOf(c);
-        ctx.fillStyle = col;
-        ctx.strokeStyle = col;
-        for (const big of [0, 1]) {
-          const r = big ? core : dot;
-          ctx.beginPath();
-          for (let i = 0; i < L.n; i++) {
-            if (!vis[i] || color[i] !== c || hub[i] !== big) continue;
-            ctx.moveTo(sx[i] + r, sy[i]);
-            ctx.arc(sx[i], sy[i], r, 0, TAU);
-          }
-          ctx.globalAlpha = Math.min(1, (c ? 0.5 + 0.35 * q : 0.28 + 0.22 * q) * alpha);
-          ctx.fill();
-        }
-        ctx.beginPath();
-        for (let i = 0; i < L.n; i++) {
-          if (!vis[i] || color[i] !== c || !hub[i]) continue;
-          ctx.moveTo(sx[i] + ring, sy[i]);
-          ctx.arc(sx[i], sy[i], ring, 0, TAU);
-        }
-        ctx.globalAlpha = Math.min(1, (c ? 0.32 + 0.2 * q : 0.16 + 0.1 * q) * alpha);
-        ctx.stroke();
-      }
-      // lit neurons flare up for a moment
       for (let i = 0; i < L.n; i++) {
-        if (!vis[i] || lit[i] < 0.05) continue;
+        if (!vis[i] || lit[i] < 0.02) continue;
+        if (glowK) {
+          const r = halo * (hub[i] ? 1.3 : 1) * (1 + 0.5 * lit[i]);
+          ctx.globalCompositeOperation = blend;
+          ctx.globalAlpha = Math.min(1, lit[i] * 0.75 * alpha * depth * (color[i] ? 1 : 0.6));
+          ctx.drawImage(glow(colorOf(color[i])), sx[i] - r, sy[i] - r, r * 2, r * 2);
+        }
+        if (lit[i] < 0.05) continue;
         const r = (hub[i] ? core : dot) * (1 + 0.6 * lit[i]);
+        ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = Math.min(1, lit[i] * 0.9 * alpha);
         ctx.fillStyle = dark ? '#ffffff' : colorOf(color[i]);
         ctx.beginPath();
@@ -419,6 +460,5 @@ export class NetworkField {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.lineCap = 'butt';
   }
 }
