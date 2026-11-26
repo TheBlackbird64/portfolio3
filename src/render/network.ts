@@ -265,8 +265,11 @@ export class NetworkField {
   drawSlow(ctx: CanvasRenderingContext2D, w: number, h: number, cam: Cam, P: Palette, t: number, alpha: number) {
     const z = cam.z;
     const dark = currentTheme() === 'dark';
-    // halos are light: none on the light theme, where they would only smudge the paper
-    const glowK = dark ? 1 : 0;
+    // halos are light on black; on paper they are coloured ink, multiplied (grey ones
+    // would only smudge it, so neutral neurons get none)
+    const neutralGlow = dark ? 0.6 : 0;
+    // on paper, coloured synapses need more ink to read as colour rather than pastel
+    const colorK = dark ? 1 : 1.5;
     const neutral = P.deco;
     const colorOf = (c: number) => (c ? P.hues[HUES[c - 1]] : neutral);
 
@@ -321,18 +324,18 @@ export class NetworkField {
             ctx.lineTo(sx[bk[e + 1]], sy[bk[e + 1]]);
           }
           ctx.strokeStyle = colorOf(c);
-          ctx.globalAlpha = Math.min(1, (c ? 0.22 + 0.06 * q : 0.11 + 0.03 * q) * la * alpha);
+          ctx.globalAlpha = Math.min(1, (c ? (0.22 + 0.06 * q) * colorK : 0.11 + 0.03 * q) * la * alpha);
           ctx.stroke();
         }
       }
 
       // the hubs' halos
-      if (glowK) {
-        ctx.globalCompositeOperation = 'lighter';
+      {
+        ctx.globalCompositeOperation = dark ? 'lighter' : 'multiply';
         const r = (12 + 12 * q) * zS * 1.3;
         for (let i = 0; i < L.n; i++) {
           if (!vis[i] || !hub[i]) continue;
-          ctx.globalAlpha = Math.min(1, (0.16 + 0.12 * q) * alpha * depth * (color[i] ? 1 : 0.6));
+          ctx.globalAlpha = Math.min(1, (0.16 + 0.12 * q) * alpha * depth * (color[i] ? 1 : neutralGlow));
           ctx.drawImage(glow(colorOf(color[i])), sx[i] - r, sy[i] - r, r * 2, r * 2);
         }
       }
@@ -379,9 +382,9 @@ export class NetworkField {
    */
   drawFast(ctx: CanvasRenderingContext2D, P: Palette, t: number, alpha: number) {
     const dark = currentTheme() === 'dark';
-    // light adds up on a dark background; on a light one, glows would only grey it out
-    const blend: GlobalCompositeOperation = dark ? 'lighter' : 'source-over';
-    const glowK = dark ? 1 : 0;
+    // light adds up on a dark background; on paper, colour is multiplied like ink
+    const blend: GlobalCompositeOperation = dark ? 'lighter' : 'multiply';
+    const neutralGlow = dark ? 0.6 : 0;
     const neutral = P.deco;
     const colorOf = (c: number) => (c ? P.hues[HUES[c - 1]] : neutral);
 
@@ -432,7 +435,7 @@ export class NetworkField {
         ctx.moveTo(tx, ty);
         ctx.lineTo(hx, hy);
         ctx.stroke();
-        ctx.globalAlpha = Math.min(1, env * 0.7 * glowK);
+        ctx.globalAlpha = Math.min(1, env * 0.7 * (dark || color[i] || color[j] ? 1 : 0));
         ctx.drawImage(glow(col), hx - headR, hy - headR, headR * 2, headR * 2);
       }
 
@@ -442,10 +445,10 @@ export class NetworkField {
       const core = Math.max(1.8, (2.6 + 1.8 * q) * zS);
       for (let i = 0; i < L.n; i++) {
         if (!vis[i] || lit[i] < 0.02) continue;
-        if (glowK) {
+        if (color[i] || dark) {
           const r = halo * (hub[i] ? 1.3 : 1) * (1 + 0.5 * lit[i]);
           ctx.globalCompositeOperation = blend;
-          ctx.globalAlpha = Math.min(1, lit[i] * 0.75 * alpha * depth * (color[i] ? 1 : 0.6));
+          ctx.globalAlpha = Math.min(1, lit[i] * 0.75 * alpha * depth * (color[i] ? 1 : neutralGlow));
           ctx.drawImage(glow(colorOf(color[i])), sx[i] - r, sy[i] - r, r * 2, r * 2);
         }
         if (lit[i] < 0.05) continue;

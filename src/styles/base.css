@@ -132,6 +132,11 @@ svg {
   background: var(--accent);
 }
 
+.live__dot.is-offscreen::after,
+.picker__hint-arrow.is-offscreen {
+  animation-play-state: paused;
+}
+
 .live__dot::after {
   content: '';
   position: absolute;
@@ -199,16 +204,17 @@ svg {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-/* light theme (« paper »): a translucent tint turns salmon on white, so colour is either
-   solid or absent — the main button is filled, the others are outlined in ink */
+/* light theme (« paper »): a strong translucent tint turns salmon on white, so the main
+   button is filled and the others keep their colour in the outline, with a faint wash */
 :root[data-theme='light'] .btn {
   background: transparent;
-  border-color: var(--line-3);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-3));
 }
 
 :root[data-theme='light'] .btn:hover,
 :root[data-theme='light'] .btn:focus-visible {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-color: var(--accent);
 }
 
 :root[data-theme='light'] .btn--accent {

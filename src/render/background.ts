@@ -96,6 +96,8 @@ export class Background {
   private layerAt = -Infinity;
   /** Global fade used by the intro. */
   intro = 0;
+  /** The neural network can be switched off (button in the bar): it is the heaviest part. */
+  network = true;
   /** Sheets whose shapes have taken another colour than their own (the project picker). */
   private hueSwap = new Map<string, { from: Hue; to: Hue; t0: number }>();
 
@@ -115,6 +117,14 @@ export class Background {
     this.layerKey = '';
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
+  }
+
+  /** Whether anything in the background moves on its own (else it needs no redraw while idle). */
+  get animating() {
+    if (this.network || this.intro < 1) return true;
+    const now = performance.now();
+    for (const sw of this.hueSwap.values()) if (now - sw.t0 < HUE_FADE) return true;
+    return false;
   }
 
   /** Recolours a sheet's coloured shapes, fading from the colour they show now. */
@@ -248,10 +258,12 @@ export class Background {
     const { ctx, w, h, dpr } = this;
     const P = getPalette();
     // Light theme = « paper »: glows, gradients and translucent colour fills are light
-    // effects that only work on black; on white they turn into salmon stains. There,
-    // only crisp shapes remain (outlines, solid squares, dots) and the network is inked.
+    // effects; drawn normally on white they turn into salmon stains. There they are
+    // multiplied, like coloured ink, and a bit softer, so the paper keeps its colours.
     const light = currentTheme() === 'light';
-    const wash = light ? 0 : 1;
+    // on paper a pale tint reads as a stain: colour is laid on thicker, glows most of all
+    const wash = light ? 1.5 : 1;
+    const glowWash = light ? 2.4 : 1;
     const { cam, geo } = st;
     const z = cam.z;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -278,7 +290,7 @@ export class Background {
 
     // the network fills the background; rectangles only frame the sheets' corners and margins
     const netAlpha = fade * deepFade * NET_ALPHA * (light ? 1.3 : 1);
-    if (netAlpha > 0.01) {
+    if (netAlpha > 0.01 && this.network) {
       // The synapses are the heaviest thing to draw, and the neurons barely move: while the
       // camera holds still, their layer is redrawn 10 times a second only (every frame as
       // soon as anything else changes); the signals running along them stay smooth.
@@ -320,15 +332,18 @@ export class Background {
       const x = w / 2 + ox + r.x * zE;
       const y = h / 2 + oy + r.y * zE;
       const color = r.hue ? ((r.home && swapped.get(r.home)) ?? P.hues[r.hue]) : P.deco;
-      const soft = r.hue && (r.kind === Kind.Glow || r.kind === Kind.Gradient || r.kind === Kind.Fill) ? wash : 1;
-      const a = r.alpha * soft * fade * (1 - away);
+      const soft = !r.hue ? 1 : r.kind === Kind.Glow ? glowWash : r.kind === Kind.Gradient || r.kind === Kind.Fill ? wash : 1;
+      const a = Math.min(1, r.alpha * soft * fade * (1 - away));
       if (a < 0.004) continue;
+      ctx.globalCompositeOperation = light && soft !== 1 ? 'multiply' : 'source-over';
 
       if (r.kind === Kind.Glow) {
         const rad = r.w * zE;
         if (x + rad < 0 || x - rad > w || y + rad < 0 || y - rad > h) continue;
         const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
         g.addColorStop(0, rgba(color, a));
+        // on paper a linear fade leaves a visible edge: ease it out
+        if (light) g.addColorStop(0.45, rgba(color, a * 0.4));
         g.addColorStop(1, rgba(color, 0));
         ctx.fillStyle = g;
         ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
@@ -359,6 +374,7 @@ export class Background {
           const sy = r.iy > 0 ? y : y + rh;
           const g = ctx.createLinearGradient(sx, sy, sx + r.ix * rw, sy + r.iy * rh);
           g.addColorStop(0, rgba(color, a));
+          if (light) g.addColorStop(0.4, rgba(color, a * 0.45));
           g.addColorStop(1, rgba(color, 0));
           ctx.globalAlpha = 1;
           ctx.fillStyle = g;
@@ -377,6 +393,7 @@ export class Background {
       }
     }
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
 
     // sheet outlines and names, only once zoomed out enough to need them
     const ov = 1 - smoothstep(0.32, 0.72, z);

@@ -83,12 +83,25 @@ const observer =
       });
 const boxes = new WeakMap<Element, Box>();
 
+/** The lines move at 24 fps, like the background: every frame they change makes the
+    browser recompose the whole window, which is what costs, not the maths. */
+const LOOP_FRAME = 1000 / 24;
+let nextAt = 0;
+
 function tick(now: number) {
   const s = now / 1000;
+  // skip this screen refresh; the carried-over remainder keeps 24 fps on average
+  const draw = now >= nextAt;
+  if (draw) {
+    nextAt += LOOP_FRAME;
+    // fell behind (first frame, or the tab was hidden): start again from now
+    if (nextAt < now) nextAt = now + LOOP_FRAME;
+  }
   let any = false;
   for (const l of loops) {
     if (!shown(l.box)) continue;
     any = true;
+    if (!draw) continue;
     const t = ((s + l.phase) % l.dur) / l.dur;
     const head = easeInOut(clamp01(t / HEAD_END));
     const tail = easeInOut(clamp01((t - TAIL_START) / HEAD_END));
@@ -144,7 +157,20 @@ function addCorner(el: HTMLElement) {
   el.append(c);
 }
 
+/* ----------------------------------------------------- looping css motion */
+
+/** Small CSS animations that loop forever: paused while off screen. */
+const PULSING = '.live__dot, .picker__hint-arrow';
+
+const pulseObserver =
+  typeof IntersectionObserver === 'undefined'
+    ? null
+    : new IntersectionObserver((entries) => {
+        for (const e of entries) e.target.classList.toggle('is-offscreen', !e.isIntersecting);
+      });
+
 export function addTraces(root: ParentNode) {
+  for (const el of root.querySelectorAll<HTMLElement>(PULSING)) pulseObserver?.observe(el);
   for (const el of root.querySelectorAll<HTMLElement>(CORNERED)) addCorner(el);
   for (const el of root.querySelectorAll<HTMLElement>(LOOPED)) addTrace(el, false);
   for (const el of root.querySelectorAll<HTMLElement>(ON_HOVER)) addTrace(el, true);

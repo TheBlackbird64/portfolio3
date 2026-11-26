@@ -25,6 +25,7 @@ const ARROW_SM = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h8M
 
 const ICONS = {
   theme: `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" class="fill"/></svg>`,
+  network: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5 8 11.5l4.5-7M3.5 4.5h9"/><circle cx="3.5" cy="4.5" r="1.6" class="fill"/><circle cx="12.5" cy="4.5" r="1.6" class="fill"/><circle cx="8" cy="11.5" r="1.6" class="fill"/></svg>`,
   menu: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12"/></svg>`,
 };
 
@@ -42,6 +43,7 @@ function chromeHtml() {
     <nav class="nav" aria-label="Sections">${NAV_SHEETS.map(link).join('')}</nav>
     <div class="tools">
       <button type="button" class="tool tool--map" data-overview aria-label="Vue d’ensemble (M)" title="Vue d’ensemble (M)"><span class="tool__glyph"></span></button>
+      <button type="button" class="tool tool--net" data-net-toggle aria-pressed="true" aria-label="Réseau de neurones en fond" title="Masquer le réseau de neurones (allège l’affichage)">${ICONS.network}</button>
       <button type="button" class="tool" data-theme-toggle aria-label="Changer de thème" title="Changer de thème">${ICONS.theme}</button>
       <button type="button" class="tool tool--menu" data-menu aria-label="Menu" aria-expanded="false">${ICONS.menu}</button>
     </div>
@@ -60,6 +62,7 @@ function chromeHtml() {
     <div class="menu__tools">
       <button type="button" class="btn btn--sm" data-overview>Vue d’ensemble</button>
       <button type="button" class="btn btn--sm" data-theme-toggle>Thème clair / sombre</button>
+      <button type="button" class="btn btn--sm" data-net-toggle aria-pressed="true">Réseau en fond</button>
     </div>
   </div>`;
 }
@@ -145,6 +148,13 @@ export class App {
 
     this.layout();
     this.bindEvents();
+    let netPref: string | null = null;
+    try {
+      netPref = localStorage.getItem('network');
+    } catch {
+      /* storage unavailable */
+    }
+    if (netPref === 'off') this.setNetwork(false);
     gsap.ticker.add((_t, delta) => this.frame(Math.min(delta / 1000, 0.05)));
     this.intro(location.pathname === OVERVIEW_PATH);
 
@@ -201,7 +211,7 @@ export class App {
       this.bgIdle = 0;
       this.render();
       this.drawBackground();
-    } else if (!reducedMotion.matches) {
+    } else if (!reducedMotion.matches && this.bg.animating) {
       // the background breathes on its own: 24 fps is plenty when nothing else moves
       this.bgIdle += dt;
       // carry the remainder over, so a 60 Hz screen alternates 2 and 3 frames (24 on average)
@@ -210,6 +220,21 @@ export class App {
         this.drawBackground();
       }
     }
+  }
+
+  /** Shows or hides the background's neural network, and remembers the choice. */
+  private setNetwork(on: boolean) {
+    this.bg.network = on;
+    for (const b of this.root.querySelectorAll('[data-net-toggle]')) {
+      b.setAttribute('aria-pressed', String(on));
+      if (b.classList.contains('tool')) b.setAttribute('title', on ? 'Masquer le réseau de neurones (allège l’affichage)' : 'Afficher le réseau de neurones');
+    }
+    try {
+      localStorage.setItem('network', on ? 'on' : 'off');
+    } catch {
+      /* storage unavailable: the choice simply won't persist */
+    }
+    this.dirty = true;
   }
 
   private drawBackground() {
@@ -617,6 +642,10 @@ export class App {
       if (t.closest('[data-overview]')) {
         e.preventDefault();
         this.toggleOverview();
+        return;
+      }
+      if (t.closest('[data-net-toggle]')) {
+        this.setNetwork(!this.bg.network);
         return;
       }
       if (t.closest('[data-theme-toggle]')) {

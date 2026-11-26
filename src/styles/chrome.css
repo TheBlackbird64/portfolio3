@@ -157,6 +157,30 @@
   border-color: var(--line-3);
 }
 
+/* network switched off: the icon is struck through */
+.tool--net {
+  position: relative;
+}
+
+.tool--net[aria-pressed='false'] {
+  color: var(--ink-3);
+}
+
+.tool--net[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 1.2px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.menu__tools [data-net-toggle][aria-pressed='false'] {
+  text-decoration: line-through;
+}
+
 .tool--map {
   padding: 0 7px;
 }
