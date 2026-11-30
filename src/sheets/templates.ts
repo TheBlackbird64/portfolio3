@@ -1,5 +1,6 @@
 import { projects, site, skills, timeline, type Link, type Project, type ProjectSection, type Proof, type Skill, type Step, type StepType } from '../content';
 import { ARROW, pad } from '../core/util';
+import { logoSvg } from '../fx/logo';
 import { diagramSvg } from './diagram';
 import { highlight } from './highlight';
 import { sheetOfProject, SHEETS, type Hue, type SheetDef } from './registry';
@@ -63,7 +64,7 @@ function indexSheet(def: SheetDef) {
   const contact = sheetOf('contact');
   const logo = site.logo
     ? `<img src="${site.logo}" alt="" />`
-    : `<span class="home__initials">${site.initials}</span>`;
+    : logoSvg('home__mark');
   const photo = site.photo
     ? `<img src="${site.photo}" alt="Portrait de ${site.firstName} ${site.lastName}" />`
     : `<span class="home__photo-label">Photo</span>`;

@@ -364,11 +364,10 @@
   object-fit: contain;
 }
 
-.home__initials {
-  font-size: clamp(30px, 3.2vw, 50px);
-  font-weight: 800;
-  font-stretch: 125%;
-  letter-spacing: -0.05em;
+.home__mark {
+  width: 64%;
+  height: auto;
+  color: var(--ink);
 }
 
 .home__photo {
@@ -1564,9 +1563,6 @@
     align-self: auto;
     width: 72px;
   }
-  .home__initials {
-    font-size: 26px;
-  }
   .home__cta {
     flex-direction: row;
     flex-wrap: wrap;
@@ -1616,9 +1612,6 @@
   .home__logo {
     width: 56px;
     flex: none;
-  }
-  .home__initials {
-    font-size: 20px;
   }
   .home {
     row-gap: 22px;

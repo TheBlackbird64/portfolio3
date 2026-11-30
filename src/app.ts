@@ -5,6 +5,7 @@ import { mapGlyph, NavArrows } from './core/nav';
 import { currentTheme, setTheme } from './core/theme';
 import { clamp, damp, easeInOutCubic, lerp, pad, qs, qsa, reducedMotion, zoomPath, type Cam } from './core/util';
 import { addTraces, bindCopy } from './fx/details';
+import { playIntro } from './fx/logo';
 import { Picker } from './fx/picker';
 import { reveal, revealHeroName } from './fx/reveal';
 import { Background } from './render/background';
@@ -563,58 +564,27 @@ export class App {
   private intro(toOverview: boolean) {
     const g = this.geo.get(this.current.def.id);
     const end = { x: g.anchor.x, y: g.anchor.y, z: 1 };
-    const b = this.geo.bounds;
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem('intro') === '1';
-      sessionStorage.setItem('intro', '1');
-    } catch {
-      /* private mode: always play the full intro */
-    }
-
     this.root.classList.add('is-intro');
-    requestAnimationFrame(() => requestAnimationFrame(() => this.root.classList.remove('is-intro')));
+    Object.assign(this.cam, end);
+    this.setActive(this.current.def.id);
+
+    /* the camera starts where it belongs (no zoom any more): the page fades in once the
+       logo has played, on every load (straight away when motion is reduced) */
+    const show = () => {
+      this.root.classList.remove('is-intro');
+      if (reducedMotion.matches) this.bg.intro = 1;
+      else gsap.to(this.bg, { intro: 1, duration: 0.9, ease: 'power2.out', onUpdate: () => (this.dirty = true) });
+      if (toOverview) this.enterOverview(false);
+      else this.arrive(this.current);
+    };
 
     if (reducedMotion.matches) {
-      this.bg.intro = 1;
-      Object.assign(this.cam, end);
-      if (toOverview) this.enterOverview(false);
-      else this.enter(this.current);
+      requestAnimationFrame(() => requestAnimationFrame(show));
       return;
     }
-
-    const zFit = this.geo.fitZoom();
-    const start = seen
-      ? { x: end.x + this.geo.sw * 0.06, y: end.y - this.geo.sh * 0.04, z: 0.66 }
-      : { x: lerp(b.x + b.w / 2, end.x, 0.55), y: lerp(b.y + b.h / 2, end.y, 0.55), z: clamp(zFit * 1.9, 0.18, 0.42) };
-    Object.assign(this.cam, start);
-    gsap.to(this.bg, { intro: 1, duration: seen ? 0.6 : 1.2, ease: 'power2.out', onUpdate: () => (this.dirty = true) });
-
-    if (toOverview) {
-      this.enterOverview(false);
-      return;
-    }
-
-    this.traveling = true;
-    this.root.classList.add('is-traveling');
-    this.setActive(this.current.def.id);
-    const path = zoomPath([start.x, start.y, this.geo.sw / start.z], [end.x, end.y, this.geo.sw], 1.2);
-    const state = { t: 0 };
-    this.tween = gsap.to(state, {
-      t: 1,
-      duration: seen ? 1.1 : 2.1,
-      delay: seen ? 0.05 : 0.35,
-      ease: 'none',
-      onUpdate: () => {
-        const [x, y, w] = path.at(seen ? easeInOutCubic(state.t) : 1 - Math.pow(1 - state.t, 3.2));
-        Object.assign(this.cam, { x, y, z: this.geo.sw / w });
-        this.dirty = true;
-      },
-      onComplete: () => this.arrive(this.current),
-    });
-    const skip = () => this.tween?.progress(1);
-    window.addEventListener('keydown', skip, { once: true });
-    this.stage.addEventListener('pointerdown', skip, { once: true });
+    // the sheet stays out of reach behind the cover until it is revealed
+    this.current.el.inert = true;
+    playIntro(this.root, `${site.firstName} ${site.lastName}`, show);
   }
 
   /* =============================================================== events */
