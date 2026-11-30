@@ -408,7 +408,8 @@
 .intro__cover {
   position: absolute;
   inset: 0;
-  background: var(--bg);
+  overflow: hidden;
+  background: var(--ink);
 }
 
 .intro__bp {
@@ -441,33 +442,38 @@
   visibility: hidden;
 }
 
-.intro__guides {
+/* the white opening: the cover starts white, and a wipe turned by 45° crosses it from
+   the top-left corner to the bottom-right one, thin lines first, then the black. Only
+   transforms move in it, so it costs the compositor, not the CPU */
+.intro__wipe {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  width: 150vmax;
+  height: 150vmax;
+  margin: -75vmax 0 0 -75vmax;
+  transform: rotate(45deg);
   pointer-events: none;
 }
 
-.intro__guide {
+.intro__wipe > i {
   position: absolute;
-  background: var(--line-3);
-}
-
-.intro__guide--h {
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1px;
-}
-
-.intro__guide--v {
   top: 0;
   bottom: 0;
-  left: 50%;
-  width: 1px;
+  left: 0;
+  background: var(--bg);
+  will-change: transform;
+  /* parked out of sight until their turn */
+  transform: translateX(-200vmax);
+}
+
+.intro__wall {
+  width: 100%;
 }
 
 .intro__frame {
   position: relative;
+  color: var(--bg);
   display: grid;
   justify-items: center;
 }

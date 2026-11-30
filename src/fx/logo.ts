@@ -63,9 +63,21 @@ export interface IntroOptions {
   onDone?: () => void;
 }
 
+/* The wipe from white to black, from the top-left corner to the bottom-right one: thin
+   lines race ahead, then the black follows them. [width (px), start (s), duration (s)]. */
+const LINES: [number, number, number][] = [
+  [1, 0.42, 0.5],
+  [5, 0.48, 0.46],
+  [2, 0.53, 0.5],
+  [14, 0.6, 0.48],
+  [3, 0.66, 0.44],
+];
+const WALL_AT = 0.68;
+const WALL_DUR = 0.5;
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** When the blueprint starts to trace itself (s). */
-const BLUEPRINT_AT = 0.3;
+const BLUEPRINT_AT = 0.95;
 
 /** One box of the blueprint: drawn like the logo's square, from two opposite corners. */
 function blueprintBox(svg: SVGSVGElement, r: DOMRect, i: number) {
@@ -97,8 +109,9 @@ function blueprintBox(svg: SVGSVGElement, r: DOMRect, i: number) {
 }
 
 /**
- * Plays the opening. The monogram builds in the middle of the screen: the square drawn from
- * two opposite corners, its turn, the split into G and D. Meanwhile the blueprint of the page
+ * Plays the opening. The monogram builds in the middle of a white screen: the square drawn
+ * from two opposite corners; lines then cross the screen from one corner to the other and
+ * black follows them; the square turns and splits into G and D. Meanwhile the blueprint of the page
  * traces itself around it, each block drawn the same way as the square. Then the page shows
  * up over its blueprint and the monogram flies to its own place in it. Any key or click
  * skips ahead to the reveal.
@@ -108,8 +121,9 @@ export function playIntro(host: HTMLElement, opts: IntroOptions) {
   el.className = 'intro';
   el.setAttribute('aria-hidden', 'true');
   el.innerHTML = `
-    <div class="intro__cover"></div>
-    <div class="intro__guides"><i class="intro__guide intro__guide--h"></i><i class="intro__guide intro__guide--v"></i></div>
+    <div class="intro__cover">
+      <div class="intro__wipe">${LINES.map(([w]) => `<i style="width:${w}px"></i>`).join('')}<i class="intro__wall"></i></div>
+    </div>
     <svg class="intro__bp"></svg>
     <div class="intro__frame">
       <svg class="intro__logo" viewBox="-115 -115 230 230">
@@ -132,7 +146,9 @@ export function playIntro(host: HTMLElement, opts: IntroOptions) {
   const frame = el.querySelector<HTMLElement>('.intro__frame')!;
   const logo = el.querySelector<SVGSVGElement>('.intro__logo')!;
   const label = el.querySelector<HTMLElement>('.intro__name')!;
-  const [guideH, guideV] = q('.intro__guide');
+  const wipe = el.querySelector<HTMLElement>('.intro__wipe')!;
+  const lines = q('.intro__wipe > i:not(.intro__wall)');
+  const wall = el.querySelector<HTMLElement>('.intro__wall')!;
 
   /* p: square drawn · head: corner squares · rot: turn · dx: split · q: bars */
   const st = { p: 0, head: 0, rot: -45, dx: 0, q: 0 };
@@ -156,23 +172,30 @@ export function playIntro(host: HTMLElement, opts: IntroOptions) {
   };
   render();
 
-  gsap.set(guideH, { scaleX: 0 });
-  gsap.set(guideV, { scaleY: 0 });
-
   const tl = gsap.timeline({ onUpdate: render });
 
-  // construction lines through the centre, slow to settle
-  tl.to(guideH, { scaleX: 1, duration: 0.9, ease: 'power3.inOut' }, 0)
-    .to(guideV, { scaleY: 1, duration: 0.9, ease: 'power3.inOut' }, 0.08);
+  /* white to black, corner to corner. The wipe is a square layer turned by 45°, so its x
+     axis runs along the screen's diagonal, from the top-left corner to the bottom-right
+     one: everything in it only moves along x (transforms only, nothing to repaint). */
+  const W = wipe.offsetWidth;
+  const reach = (window.innerWidth + window.innerHeight) / (2 * Math.SQRT2); // centre → corner
+  const enter = W / 2 - reach; // where the screen starts, along the diagonal
+  const leave = W / 2 + reach; // where it ends
+  LINES.forEach(([w, at, dur], i) => {
+    tl.fromTo(lines[i], { x: enter - w }, { x: leave, duration: dur, ease: 'power2.inOut' }, at);
+  });
+  tl.fromTo(wall, { x: enter - W }, { x: leave - W, duration: WALL_DUR, ease: 'power2.inOut' }, WALL_AT)
+    // the monogram turns white as the black reaches it
+    .to(frame, { color: getComputedStyle(el).getPropertyValue('--ink').trim(), duration: 0.08 }, WALL_AT + WALL_DUR * 0.5);
 
   // the monogram
   tl.to(st, { head: 1, duration: 0.22, ease: 'back.out(2.4)' }, 0.05)
     .to(st, { p: 1, duration: 0.5, ease: 'power2.inOut' }, 0.12)
     .to(st, { head: 0, duration: 0.16, ease: 'power2.in' }, 0.58)
-    .to(st, { rot: 0, duration: 0.42, ease: 'power3.inOut' }, 0.6)
-    .to(st, { dx: DX, duration: 0.38, ease: 'power3.out' }, 0.98)
-    .to(st, { q: 1, duration: 0.3, ease: 'power2.out' }, 1.06)
-    .fromTo(label, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 1.1);
+    .to(st, { rot: 0, duration: 0.45, ease: 'power3.inOut' }, 0.82)
+    .to(st, { dx: DX, duration: 0.38, ease: 'power3.out' }, 1.22)
+    .to(st, { q: 1, duration: 0.3, ease: 'power2.out' }, 1.3)
+    .fromTo(label, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 1.3);
 
   // the blueprint: measured once the layout has settled, then traced around the monogram
   tl.call(
@@ -188,27 +211,25 @@ export function playIntro(host: HTMLElement, opts: IntroOptions) {
       );
       const items = sorted.map((r, i) => blueprintBox(bp, r, i));
       items.forEach(({ halves, corner, label: txt }, i) => {
-        const t = t0 + i * 0.06;
+        const t = t0 + i * 0.05;
         gsap.set(halves, { strokeDasharray: '1 1', strokeDashoffset: 1 });
         gsap.set([corner, txt], { opacity: 0 });
-        tl.to(halves, { strokeDashoffset: 0, duration: 0.7, ease: 'power2.inOut' }, t)
+        tl.to(halves, { strokeDashoffset: 0, duration: 0.55, ease: 'power2.inOut' }, t)
           .to(corner, { opacity: 1, duration: 0.01 }, t)
-          .to(txt, { opacity: 1, duration: 0.3 }, t + 0.35);
+          .to(txt, { opacity: 1, duration: 0.25 }, t + 0.3);
       });
-      // when the page shows up, the blueprint fades into it, block after block
-      tl.to(items.map((it) => it.g), { opacity: 0, duration: 0.5, ease: 'power1.in', stagger: 0.04 }, 'reveal+=0.25');
       flight(target);
     },
     [],
     BLUEPRINT_AT,
   );
 
-  tl.addLabel('reveal', 1.55)
+  tl.addLabel('reveal', 1.7)
     .call(opts.onReveal, [], 'reveal')
     .to(cover, { opacity: 0, duration: 0.6, ease: 'power2.inOut' }, 'reveal')
-    .to(label, { opacity: 0, duration: 0.2 }, 'reveal')
-    .to(guideH, { scaleX: 0, duration: 0.5, ease: 'power3.in' }, 'reveal')
-    .to(guideV, { scaleY: 0, duration: 0.5, ease: 'power3.in' }, 'reveal');
+    // the blueprint fades into the page as a whole: one layer's opacity, cheap
+    .to(bp, { opacity: 0, duration: 0.5, ease: 'power1.in' }, 'reveal+=0.3')
+    .to(label, { opacity: 0, duration: 0.2 }, 'reveal');
 
   /* the monogram lands on its own copy in the page: same geometry, so match the scale of
      the two viewBoxes and the centres. A target without that geometry (the bar's mark)
@@ -246,7 +267,7 @@ export function playIntro(host: HTMLElement, opts: IntroOptions) {
       opts.onDone?.();
     },
     [],
-    'reveal+=1.1',
+    'reveal+=0.95',
   );
 
   function skip() {

@@ -106,6 +106,8 @@ export class App {
   private bgIdle = 0;
   /** Section to scroll to once the camera has arrived (from a link like /projets/x#demarche). */
   private pendingAnchor: string | null = null;
+  /** The intro's cover hides the whole stage: the background need not be drawn. */
+  private covered = false;
 
   constructor(private root: HTMLElement) {
     root.innerHTML = chromeHtml();
@@ -239,6 +241,8 @@ export class App {
   }
 
   private drawBackground() {
+    // nothing to draw behind the intro's opaque cover
+    if (this.covered) return;
     this.bg.draw({
       cam: this.cam,
       geo: this.geo,
@@ -571,6 +575,8 @@ export class App {
     /* the camera starts where it belongs (no zoom any more): the page fades in once the
        logo has played, on every load (straight away when motion is reduced) */
     const show = () => {
+      this.covered = false;
+      this.dirty = true;
       this.root.classList.remove('is-intro');
       if (reducedMotion.matches) this.bg.intro = 1;
       else gsap.to(this.bg, { intro: 1, duration: 0.9, ease: 'power2.out', onUpdate: () => (this.dirty = true) });
@@ -584,6 +590,7 @@ export class App {
     }
     // the sheet stays out of reach behind the cover until it is revealed
     this.current.el.inert = true;
+    this.covered = true;
     this.root.classList.add('is-logo-pending');
     playIntro(this.root, {
       name: `${site.firstName} ${site.lastName}`,
