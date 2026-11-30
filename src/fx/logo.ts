@@ -48,52 +48,74 @@ function letter(cls: string, d: string) {
   </g>`;
 }
 
-/* Scan bands that sweep the screen while the square turns: [top (vh), height (vmin), delay].
-   They are white with a « difference » blend, so they invert whatever they cross. */
-const BANDS: [number, number, number][] = [
-  [21, 0.25, 0.1],
-  [43.5, 13, 0],
-  [49.6, 0.8, 0.14],
-  [56, 4, 0.06],
-  [64, 0.25, 0.2],
-  [78, 1.6, 0.12],
-];
+export interface IntroOptions {
+  /** Name shown under the monogram while it builds. */
+  name: string;
+  /**
+   * Where things will be once the page is shown: the blocks of the interface, in screen
+   * pixels (traced as a blueprint), and the element the monogram lands on (its own copy
+   * of the logo on the home page, or the brand mark of the bar).
+   */
+  measure: () => { boxes: DOMRect[]; target: Element | null };
+  /** The page starts to appear (and its own reveals to play) over its blueprint. */
+  onReveal: () => void;
+  /** The monogram has landed and the cover is gone. */
+  onDone?: () => void;
+}
 
-/* Blocks that land around the monogram as it splits: [x, y (vmin from the centre), size (vmin)].
-   Each is drawn like the page's corners: a wide faint block, a middle one, a small solid one. */
-const BLOCKS: [number, number, number][] = [
-  [-21, -15, 5],
-  [19, 13, 6],
-  [-31, 11, 3.5],
-  [29, -10, 4],
-];
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** When the blueprint starts to trace itself (s). */
+const BLUEPRINT_AT = 0.3;
+
+/** One box of the blueprint: drawn like the logo's square, from two opposite corners. */
+function blueprintBox(svg: SVGSVGElement, r: DOMRect, i: number) {
+  const g = document.createElementNS(SVG_NS, 'g');
+  const { left: x, top: y, right: x2, bottom: y2 } = r;
+  const halves = [`M${x} ${y}H${x2}V${y2}`, `M${x2} ${y2}H${x}V${y}`].map((d) => {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('pathLength', '1');
+    p.setAttribute('class', 'intro__bp-line');
+    g.appendChild(p);
+    return p;
+  });
+  // the corner of the page's blocks, in miniature, and the block's size, like a design tool
+  const corner = document.createElementNS(SVG_NS, 'rect');
+  corner.setAttribute('x', String(x - 3));
+  corner.setAttribute('y', String(y - 3));
+  corner.setAttribute('width', '6');
+  corner.setAttribute('height', '6');
+  corner.setAttribute('class', 'intro__bp-corner');
+  const label = document.createElementNS(SVG_NS, 'text');
+  label.setAttribute('x', String(x + 8));
+  label.setAttribute('y', String(y - 7));
+  label.setAttribute('class', 'intro__bp-label');
+  label.textContent = `${String(i + 1).padStart(2, '0')} · ${Math.round(r.width)}×${Math.round(r.height)}`;
+  g.append(corner, label);
+  svg.appendChild(g);
+  return { g, halves, corner, label };
+}
 
 /**
- * Plays the opening: construction lines, the square drawn from two corners, its turn under
- * the scan bands, the split into G and D among the blocks, then the cover leaves in columns.
- * `onReveal` fires as the columns start to move (the page should appear then), `onDone`
- * once the cover is gone. Any key or click skips ahead to the exit.
+ * Plays the opening. The monogram builds in the middle of the screen: the square drawn from
+ * two opposite corners, its turn, the split into G and D. Meanwhile the blueprint of the page
+ * traces itself around it, each block drawn the same way as the square. Then the page shows
+ * up over its blueprint and the monogram flies to its own place in it. Any key or click
+ * skips ahead to the reveal.
  */
-export function playIntro(host: HTMLElement, name: string, onReveal: () => void, onDone?: () => void) {
-  const cols = Math.round(Math.min(12, Math.max(5, window.innerWidth / 150)));
+export function playIntro(host: HTMLElement, opts: IntroOptions) {
   const el = document.createElement('div');
   el.className = 'intro';
   el.setAttribute('aria-hidden', 'true');
   el.innerHTML = `
-    <div class="intro__cols">${'<i></i>'.repeat(cols)}</div>
+    <div class="intro__cover"></div>
     <div class="intro__guides"><i class="intro__guide intro__guide--h"></i><i class="intro__guide intro__guide--v"></i></div>
+    <svg class="intro__bp"></svg>
     <div class="intro__frame">
       <svg class="intro__logo" viewBox="-115 -115 230 230">
         <g class="intro__rot">${letter('intro__g', G_PATH)}${letter('intro__d', D_PATH)}</g>
       </svg>
-      <p class="intro__name">${name}</p>
-    </div>
-    <div class="intro__fx">
-      ${BANDS.map(([top, h]) => `<i class="intro__band" style="top:${top}vh;height:max(1px,${h}vmin)"></i>`).join('')}
-      ${BLOCKS.map(
-        ([x, y, s]) =>
-          `<span class="intro__block" style="left:calc(50% + ${x}vmin);top:calc(50% + ${y}vmin);--s:${s}vmin"><i></i><i></i><i></i></span>`,
-      ).join('')}
+      <p class="intro__name">${opts.name}</p>
     </div>`;
   host.appendChild(el);
 
@@ -105,12 +127,12 @@ export function playIntro(host: HTMLElement, name: string, onReveal: () => void,
     const head = g.querySelector<SVGGElement>('.intro__head')!;
     return { g, path, head, side: k === 'g' ? -1 : 1 };
   });
+  const cover = el.querySelector<HTMLElement>('.intro__cover')!;
+  const bp = el.querySelector<SVGSVGElement>('.intro__bp')!;
   const frame = el.querySelector<HTMLElement>('.intro__frame')!;
+  const logo = el.querySelector<SVGSVGElement>('.intro__logo')!;
   const label = el.querySelector<HTMLElement>('.intro__name')!;
   const [guideH, guideV] = q('.intro__guide');
-  const bands = q('.intro__band');
-  const blocks = q('.intro__block');
-  const columns = q('.intro__cols > i');
 
   /* p: square drawn · head: corner squares · rot: turn · dx: split · q: bars */
   const st = { p: 0, head: 0, rot: -45, dx: 0, q: 0 };
@@ -134,66 +156,102 @@ export function playIntro(host: HTMLElement, name: string, onReveal: () => void,
   };
   render();
 
-  gsap.set([guideH, ...bands], { scaleX: 0 });
+  gsap.set(guideH, { scaleX: 0 });
   gsap.set(guideV, { scaleY: 0 });
-  gsap.set(blocks, { scale: 0 });
 
   const tl = gsap.timeline({ onUpdate: render });
 
-  // construction lines through the centre
-  tl.to(guideH, { scaleX: 1, duration: 0.5, ease: 'expo.out' }, 0)
-    .to(guideV, { scaleY: 1, duration: 0.5, ease: 'expo.out' }, 0.05);
+  // construction lines through the centre, slow to settle
+  tl.to(guideH, { scaleX: 1, duration: 0.9, ease: 'power3.inOut' }, 0)
+    .to(guideV, { scaleY: 1, duration: 0.9, ease: 'power3.inOut' }, 0.08);
 
-  // the square, from two opposite corners
+  // the monogram
   tl.to(st, { head: 1, duration: 0.22, ease: 'back.out(2.4)' }, 0.05)
-    .to(st, { p: 1, duration: 0.55, ease: 'power2.inOut' }, 0.15)
-    .to(st, { head: 0, duration: 0.18, ease: 'power2.in' }, 0.66);
+    .to(st, { p: 1, duration: 0.5, ease: 'power2.inOut' }, 0.12)
+    .to(st, { head: 0, duration: 0.16, ease: 'power2.in' }, 0.58)
+    .to(st, { rot: 0, duration: 0.42, ease: 'power3.inOut' }, 0.6)
+    .to(st, { dx: DX, duration: 0.38, ease: 'power3.out' }, 0.98)
+    .to(st, { q: 1, duration: 0.3, ease: 'power2.out' }, 1.06)
+    .fromTo(label, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 1.1);
 
-  // the turn, under the scan bands (they sweep in from one side and out by the other)
-  tl.to(st, { rot: 0, duration: 0.45, ease: 'power3.inOut' }, 0.7);
-  bands.forEach((b, i) => {
-    const [, , d] = BANDS[i];
-    const ltr = i % 2 === 0;
-    const t = 0.6 + d;
-    tl.set(b, { transformOrigin: ltr ? '0% 50%' : '100% 50%' }, t)
-      .to(b, { scaleX: 1, duration: 0.22, ease: 'power3.in' }, t)
-      .set(b, { transformOrigin: ltr ? '100% 50%' : '0% 50%' }, t + 0.22)
-      .to(b, { scaleX: 0, duration: 0.26, ease: 'power3.out' }, t + 0.22);
-  });
+  // the blueprint: measured once the layout has settled, then traced around the monogram
+  tl.call(
+    () => {
+      const { boxes, target } = opts.measure();
+      bp.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
+      const t0 = BLUEPRINT_AT; // not tl.time(): a seek reports where it is going
+      // nearest the centre first: the interface grows outwards from the monogram
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const sorted = [...boxes].sort(
+        (a, b) => Math.hypot(a.x + a.width / 2 - cx, a.y + a.height / 2 - cy) - Math.hypot(b.x + b.width / 2 - cx, b.y + b.height / 2 - cy),
+      );
+      const items = sorted.map((r, i) => blueprintBox(bp, r, i));
+      items.forEach(({ halves, corner, label: txt }, i) => {
+        const t = t0 + i * 0.06;
+        gsap.set(halves, { strokeDasharray: '1 1', strokeDashoffset: 1 });
+        gsap.set([corner, txt], { opacity: 0 });
+        tl.to(halves, { strokeDashoffset: 0, duration: 0.7, ease: 'power2.inOut' }, t)
+          .to(corner, { opacity: 1, duration: 0.01 }, t)
+          .to(txt, { opacity: 1, duration: 0.3 }, t + 0.35);
+      });
+      // when the page shows up, the blueprint fades into it, block after block
+      tl.to(items.map((it) => it.g), { opacity: 0, duration: 0.5, ease: 'power1.in', stagger: 0.04 }, 'reveal+=0.25');
+      flight(target);
+    },
+    [],
+    BLUEPRINT_AT,
+  );
 
-  // the split into G and D, with the blocks landing around in hard steps
-  tl.to(st, { dx: DX, duration: 0.38, ease: 'power3.out' }, 1.05)
-    .to(st, { q: 1, duration: 0.32, ease: 'power2.out' }, 1.15)
-    .to(blocks, { scale: 1, duration: 0.24, ease: 'steps(3)', stagger: 0.06 }, 1.05)
-    .to(blocks, { scaleY: 0, duration: 0.2, ease: 'steps(2)', stagger: 0.05 }, 1.6)
-    .fromTo(label, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out' }, 1.3);
+  tl.addLabel('reveal', 1.55)
+    .call(opts.onReveal, [], 'reveal')
+    .to(cover, { opacity: 0, duration: 0.6, ease: 'power2.inOut' }, 'reveal')
+    .to(label, { opacity: 0, duration: 0.2 }, 'reveal')
+    .to(guideH, { scaleX: 0, duration: 0.5, ease: 'power3.in' }, 'reveal')
+    .to(guideV, { scaleY: 0, duration: 0.5, ease: 'power3.in' }, 'reveal');
 
-  // the exit: the lines pull back and the cover leaves in columns, from the centre out
-  tl.addLabel('out', 2.05)
-    .call(onReveal, [], 'out')
-    .to(guideH, { scaleX: 0, duration: 0.35, ease: 'power3.in' }, 'out')
-    .to(guideV, { scaleY: 0, duration: 0.35, ease: 'power3.in' }, 'out')
-    .to(frame, { scale: 0.92, opacity: 0, duration: 0.35, ease: 'power2.in' }, 'out')
-    .to(
-      columns,
+  /* the monogram lands on its own copy in the page: same geometry, so match the scale of
+     the two viewBoxes and the centres. A target without that geometry (the bar's mark)
+     only gets the monogram shrinking onto it and fading out. */
+  function flight(target: Element | null) {
+    const from = logo.getBoundingClientRect();
+    const fx = from.left + from.width / 2;
+    const fy = from.top + from.height / 2;
+    if (!target) {
+      tl.to(frame, { opacity: 0, scale: 0.9, duration: 0.4, ease: 'power2.in' }, 'reveal');
+      return;
+    }
+    const to = target.getBoundingClientRect();
+    const vb = (target as SVGSVGElement).viewBox?.baseVal;
+    const scale = vb && vb.width ? to.width / vb.width / (from.width / 230) : to.width / from.width;
+    tl.to(
+      frame,
       {
-        yPercent: (i: number) => (i % 2 ? 101 : -101),
-        duration: 0.6,
-        ease: 'power4.inOut',
-        stagger: { each: 0.035, from: 'center' },
+        x: to.left + to.width / 2 - fx,
+        y: to.top + to.height / 2 - fy,
+        scale,
+        duration: 0.85,
+        ease: 'expo.inOut',
       },
-      'out',
-    )
-    .call(() => {
+      'reveal+=0.05',
+    );
+    if (!vb || !vb.width) tl.to(frame, { opacity: 0, duration: 0.2 }, '>-0.15');
+  }
+
+  tl.call(
+    () => {
       el.remove();
       window.removeEventListener('keydown', skip);
       window.removeEventListener('pointerdown', skip);
-      onDone?.();
-    });
+      opts.onDone?.();
+    },
+    [],
+    'reveal+=1.1',
+  );
 
   function skip() {
-    // without suppressing events, so the reveal call at the label still fires
-    if (tl.time() < tl.labels.out) tl.seek('out', false);
+    // without suppressing events, so the calls on the way still fire
+    if (tl.time() < tl.labels.reveal) tl.seek('reveal', false);
   }
   window.addEventListener('keydown', skip);
   window.addEventListener('pointerdown', skip);

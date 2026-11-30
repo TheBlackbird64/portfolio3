@@ -584,7 +584,35 @@ export class App {
     }
     // the sheet stays out of reach behind the cover until it is revealed
     this.current.el.inert = true;
-    playIntro(this.root, `${site.firstName} ${site.lastName}`, show);
+    this.root.classList.add('is-logo-pending');
+    playIntro(this.root, {
+      name: `${site.firstName} ${site.lastName}`,
+      measure: () => this.introBlueprint(),
+      onReveal: show,
+      onDone: () => this.root.classList.remove('is-logo-pending'),
+    });
+  }
+
+  /**
+   * The blocks of the current sheet that will be on screen, for the intro's blueprint (the
+   * innermost ones only), plus the bar, and where the monogram should land.
+   */
+  private introBlueprint() {
+    this.render();
+    const sheet = this.current.el;
+    const { innerWidth: vw, innerHeight: vh } = window;
+    const all = qsa('[data-reveal], [data-hero-name], .btn, .home__logo, .home__photo-frame', sheet);
+    const leaves = all.filter((el) => !all.some((o) => o !== el && el.contains(o)));
+    const boxes = leaves
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width * r.height > 600 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw)
+      .slice(0, 14);
+    const barH = parseFloat(getComputedStyle(this.root).getPropertyValue('--bar-h')) || 64;
+    boxes.push(new DOMRect(-1, -1, vw + 2, barH + 1));
+    const mark = sheet.querySelector('.home__mark');
+    const r = mark?.getBoundingClientRect();
+    const onScreen = r && r.width > 0 && r.bottom > 0 && r.top < vh;
+    return { boxes, target: onScreen ? mark! : qs('.brand__mark', this.root) };
   }
 
   /* =============================================================== events */

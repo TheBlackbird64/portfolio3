@@ -390,10 +390,11 @@
   opacity: 0;
 }
 
-/* the opening cover: the logo drawing itself, in the page's own black and white.
-   The cover is made of columns (they leave one by one); the bands and blocks are white
-   with a « difference » blend, so they invert what they cross, in either theme. */
+/* the opening: the monogram builds over a plain cover while the blueprint of the page
+   traces itself around it; then the cover fades, the page shows up over its blueprint and
+   the monogram flies to its place in it */
 .intro {
+  --logo: clamp(150px, 26vmin, 240px);
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -404,21 +405,43 @@
   cursor: pointer;
 }
 
-.intro__cols {
+.intro__cover {
   position: absolute;
   inset: 0;
-  display: flex;
-}
-
-.intro__cols > i {
-  flex: 1;
-  /* a hair of overlap, so no seam shows between the columns */
-  margin-right: -1px;
   background: var(--bg);
 }
 
-.intro__guides,
-.intro__fx {
+.intro__bp {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.intro__bp-line {
+  fill: none;
+  stroke: var(--line-3);
+  stroke-width: 1;
+}
+
+.intro__bp-corner {
+  fill: var(--accent);
+}
+
+.intro__bp-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  fill: var(--ink-3);
+}
+
+/* the page's own copy of the logo waits until the flying one lands on it */
+.is-logo-pending .home__mark {
+  visibility: hidden;
+}
+
+.intro__guides {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -443,47 +466,6 @@
   width: 1px;
 }
 
-.intro__band,
-.intro__block i {
-  position: absolute;
-  background: #fff;
-  mix-blend-mode: difference;
-}
-
-.intro__band {
-  left: 0;
-  right: 0;
-}
-
-.intro__block {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
-
-.intro__block i:nth-child(1) {
-  left: calc(var(--s) * -0.9);
-  top: calc(var(--s) * -0.55);
-  width: calc(var(--s) * 1.8);
-  height: calc(var(--s) * 1.1);
-  opacity: 0.25;
-}
-
-.intro__block i:nth-child(2) {
-  left: calc(var(--s) * -0.2);
-  top: calc(var(--s) * -0.3);
-  width: var(--s);
-  height: var(--s);
-  opacity: 0.5;
-}
-
-.intro__block i:nth-child(3) {
-  left: calc(var(--s) * -0.5);
-  top: calc(var(--s) * -0.2);
-  width: calc(var(--s) * 0.55);
-  height: calc(var(--s) * 0.55);
-}
-
 .intro__frame {
   position: relative;
   display: grid;
@@ -491,7 +473,7 @@
 }
 
 .intro__logo {
-  width: clamp(150px, 26vmin, 240px);
+  width: var(--logo);
   height: auto;
   overflow: visible;
 }
